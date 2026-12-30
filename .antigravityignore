@@ -1,0 +1,11 @@
+**/package-lock.json
+*.xls
+*.xlsx
+*.docx
+*.pdf
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.svg
+*.mp4

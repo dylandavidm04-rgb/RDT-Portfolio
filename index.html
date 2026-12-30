@@ -1,0 +1,1068 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#1B5E20">
+    <meta name="description" content="Captura digital de Reportes Diarios de Trabajo para las fincas Taiwan, Tábano y Venecia">
+    <title>RDT Digital | Agrotes &amp; Agrogaira</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/tokens.css">
+    <link rel="stylesheet" href="assets/css/layout.css">
+    <link rel="stylesheet" href="assets/css/coordinator.css">
+    <link rel="stylesheet" href="assets/css/admin.css">
+    <script src="assets/js/domain-catalog.js" defer></script>
+    <script src="assets/js/domain-lots.js" defer></script>
+    <script src="assets/js/data.js" defer></script>
+    <script src="assets/js/offline-store.js" defer></script>
+    <script src="assets/js/voice-parser.js" defer></script>
+    <script type="module" src="assets/js/main.js"></script>
+  </head>
+  <body>
+    <section class="login-view" id="login-view" aria-labelledby="login-title">
+      <div class="login-card">
+        <div class="login-logos" aria-label="Agrotes y Agrogaira">
+          <img src="assets/img/logo-agrotes.avif" alt="Agrotes">
+          <span class="brand-divider" aria-hidden="true"></span>
+          <img src="assets/img/logo-agrogaira.webp?v=2" alt="Agrogaira">
+        </div>
+        <div class="login-heading">
+          <h1 id="login-title">R.D.T</h1>
+          <p>Registro diario del trabajador</p>
+        </div>
+        <p class="login-intro sr-only">Inicia sesión con tu cuenta asignada para acceder a las herramientas de RDT.</p>
+        <form id="login-form">
+          <label class="login-field">
+            <span>Usuario</span>
+            <input id="login-username" name="username" type="text" autocomplete="username" placeholder="Tu usuario" required>
+          </label>
+          <div class="login-field">
+            <label for="login-password">Contraseña</label>
+            <div class="login-password-wrap">
+              <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Tu contraseña" required>
+              <button
+                class="login-password-toggle"
+                id="login-password-toggle"
+                type="button"
+                aria-label="Mostrar contraseña"
+                aria-controls="login-password"
+                aria-pressed="false"
+                title="Mostrar contraseña"
+              >
+                <svg class="icon-eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+                <svg class="icon-eye-closed hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/>
+                  <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/>
+                  <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/>
+                  <line x1="2" y1="2" x2="22" y2="22"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <p class="login-error" id="login-error" role="alert" hidden></p>
+          <button class="button button-primary login-submit" type="submit">Iniciar sesión <span aria-hidden="true">→</span></button>
+        </form>
+        <div class="login-demo">
+          <strong>Acceso al sistema</strong>
+          <span>Solicita tus credenciales al administrador del sistema.</span>
+          <small>La sesión se valida en el servidor y tus permisos dependen de tu rol y fincas autorizadas.</small>
+        </div>
+      </div>
+      <p class="login-footer">RDT Digital <span>·</span> Fincas Gaira, Tábano, Taiwan y Venecia</p>
+    </section>
+
+    <div class="app-shell hidden" id="app-shell">
+      <aside class="sidebar" aria-label="Navegación principal">
+        <a class="brand" href="#" aria-label="RDT Digital, inicio">
+          <span class="brand-logos" aria-label="Agrotes y Agrogaira">
+            <img class="brand-logo" src="assets/img/logo-agrotes.avif" alt="Agrotes">
+            <span class="brand-divider" aria-hidden="true"></span>
+            <img class="brand-logo" src="assets/img/logo-agrogaira.webp" alt="Agrogaira">
+          </span>
+          <span class="brand-copy">
+            <strong>RDT Digital</strong>
+            <small>AGROTES &amp; AGROGAIRA</small>
+          </span>
+        </a>
+
+        <nav class="main-nav" id="main-nav">
+          <button class="nav-link active" type="button" data-view="home" aria-current="page">
+            <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></span>
+            <span>Inicio</span>
+          </button>
+          <button class="nav-link" type="button" data-view="capture">
+            <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M3 21v-2a6 6 0 0 1 12 0v2m4-11v6m-3-3h6"/></svg></span>
+            <span>Prereparto</span>
+          </button>
+          <button class="nav-link" type="button" data-view="planning">
+            <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2.5" width="8" height="3.8" rx="1.2"/><path d="M8 4.5H6.5A2.5 2.5 0 0 0 4 7v12a2.5 2.5 0 0 0 2.5 2.5h11A2.5 2.5 0 0 0 20 19V7a2.5 2.5 0 0 0-2.5-2.5H16"/><path d="M9.5 12h5M9.5 15.5h5"/></svg></span>
+            <span>Reparto</span>
+            <span class="nav-count" id="planning-count">0</span>
+          </button>
+          <button class="nav-link" type="button" data-view="cierre">
+            <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2.5" width="8" height="3.8" rx="1.2" fill="currentColor"/><path d="M8 4.5H6.5A2.5 2.5 0 0 0 4 7v12a2.5 2.5 0 0 0 2.5 2.5h11A2.5 2.5 0 0 0 20 19V7a2.5 2.5 0 0 0-2.5-2.5H16"/><path d="m9 13.5 2.2 2.2L15.5 11.5"/></svg></span>
+            <span>Cierre</span>
+            <span class="nav-count" id="cierre-count">0</span>
+          </button>
+          <button class="nav-link" type="button" data-view="history">
+            <span class="nav-icon nav-icon-history" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+            <span>Historial</span>
+            <span class="nav-count" id="history-count">0</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-bottom">
+          <div class="user-chip">
+            <span class="avatar">CT</span>
+            <span class="user-copy"><strong id="sidebar-user-name">Coordinador</strong><small id="sidebar-user-farm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>Finca</small></span>
+            <button class="logout-button" id="logout-button" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg>Salir</button>
+          </div>
+        </div>
+      </aside>
+      <main class="main-content">
+        <section class="view-panel hidden" id="home-view" aria-labelledby="home-title">
+          <section class="coord-banner" aria-label="Datos del coordinador">
+            <div class="coord-item">
+              <span>Nombre</span>
+              <strong id="home-user-name">Coordinador</strong>
+            </div>
+            <div class="coord-item">
+              <span>Tipo</span>
+              <strong id="home-user-type">Coordinador</strong>
+            </div>
+            <div class="coord-item">
+              <span>Finca</span>
+              <strong id="home-user-farm">Finca</strong>
+            </div>
+          </section>
+
+          <div class="home-section-title" id="home-title">¿QUÉ DESEAS HACER?</div>
+          <div class="home-grid">
+            <button class="home-action-card" id="home-prereparto" type="button">
+              <span class="home-card-top">
+                <span class="home-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></span>
+                <span class="home-card-badge" id="home-pre-badge">0 programadas</span>
+              </span>
+              <span class="home-card-info">
+                <strong>PREREPARTO</strong>
+                <span class="home-card-date">Programación de la jornada</span>
+                <span class="home-card-description">Asigna labores, trabajadores y lotes para una jornada.</span>
+              </span>
+              <span class="home-card-link">Ingresar <span aria-hidden="true">→</span></span>
+            </button>
+
+            <button class="home-action-card" id="home-reparto" type="button">
+              <span class="home-card-top">
+                <span class="home-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2.5" width="8" height="3.8" rx="1.2"/><path d="M8 4.5H6.5A2.5 2.5 0 0 0 4 7v12a2.5 2.5 0 0 0 2.5 2.5h11A2.5 2.5 0 0 0 20 19V7a2.5 2.5 0 0 0-2.5-2.5H16"/><path d="M9.5 12h5M9.5 15.5h5"/></svg></span>
+                <span class="home-card-badge" id="home-rep-badge">0 por confirmar</span>
+              </span>
+              <span class="home-card-info">
+                <strong>REPARTO</strong>
+                <span class="home-card-date">Confirmación de asistencia</span>
+                <span class="home-card-description">Revisa las asignaciones pendientes y confirma quién asistió.</span>
+              </span>
+              <span class="home-card-link">Ingresar <span aria-hidden="true">→</span></span>
+            </button>
+
+            <button class="home-action-card" id="home-cierre" type="button">
+              <span class="home-card-top">
+                <span class="home-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2.5" width="8" height="3.8" rx="1.2" fill="currentColor"/><path d="M8 4.5H6.5A2.5 2.5 0 0 0 4 7v12a2.5 2.5 0 0 0 2.5 2.5h11A2.5 2.5 0 0 0 20 19V7a2.5 2.5 0 0 0-2.5-2.5H16"/><path d="m9 13.5 2.2 2.2L15.5 11.5"/></svg></span>
+                <span class="home-card-badge" id="home-cie-badge">0/0 tareas completas</span>
+              </span>
+              <span class="home-card-info">
+                <strong>CIERRE</strong>
+                <span class="home-card-date">Rendimiento y horas</span>
+                <span class="home-card-description">Registra el rendimiento real y las horas de cada labor.</span>
+              </span>
+              <span class="home-card-link">Ingresar <span aria-hidden="true">→</span></span>
+            </button>
+          </div>
+          <div class="home-history-action">
+            <button class="button button-secondary" id="home-history" type="button">Ver historial y exportar a Excel <span aria-hidden="true">→</span></button>
+          </div>
+        </section>
+
+        <section class="view-panel hidden" id="capture-view">
+          <div class="pre-panel hidden" id="prereparto-panel">
+            <div class="pre-screen-nav">
+              <button class="pre-btn-back" id="pre-back" type="button" aria-label="Atrás">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+              </button>
+              <div class="pre-screen-heading">
+                <h1 id="pre-title">PREREPARTO MAÑANA</h1>
+                <p id="pre-subtitle">Fecha de mañana</p>
+              </div>
+              <div class="pre-meta-controls">
+                <label class="pre-farm-chip hidden" id="pre-farm-chip" for="pre-farm-select">
+                  <span>Finca</span>
+                  <select id="pre-farm-select" aria-label="Finca"></select>
+                </label>
+              </div>
+            </div>
+
+            <form class="pre-card" id="pre-entry-form" novalidate>
+              <div class="pre-field">
+                <label for="pre-labor-input">Labor</label>
+                <div class="pre-combobox" id="pre-labor-combobox">
+                  <input
+                    id="pre-labor-input"
+                    type="text"
+                    class="pre-input pre-combobox-input"
+                    placeholder="Escribe código o nombre de labor, o selecciona..."
+                    autocomplete="off"
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded="false"
+                    aria-controls="pre-labor-listbox"
+                  >
+                  <button type="button" class="pre-combobox-clear hidden" id="pre-labor-clear" aria-label="Limpiar labor" title="Limpiar" tabindex="-1">×</button>
+                  <button type="button" class="pre-combobox-toggle" id="pre-labor-toggle" aria-label="Mostrar lista de labores" tabindex="-1">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                  </button>
+                  <ul class="pre-combobox-list hidden" id="pre-labor-listbox" role="listbox" aria-label="Labores disponibles"></ul>
+                  <select id="pre-labor" class="pre-select sr-only" tabindex="-1" aria-hidden="true" required>
+                    <option value="">Selecciona labor...</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="pre-field-head">
+                <span class="pre-field-label">Operativos</span>
+                <button type="button" class="pre-manual-toggle hidden" id="pre-worker-manual-toggle" aria-pressed="false">
+                  + Operario no registrado
+                </button>
+              </div>
+
+              <div class="pre-field" id="pre-worker-select-field">
+                <label for="pre-worker-input" class="sr-only">Operativos</label>
+                <div class="pre-combobox" id="pre-worker-combobox">
+                  <input
+                    id="pre-worker-input"
+                    type="text"
+                    class="pre-input pre-combobox-input"
+                    placeholder="Escribe código o nombre, o selecciona..."
+                    autocomplete="off"
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded="false"
+                    aria-controls="pre-worker-listbox"
+                  >
+                  <button type="button" class="pre-combobox-clear hidden" id="pre-worker-clear" aria-label="Limpiar operario" title="Limpiar" tabindex="-1">×</button>
+                  <button type="button" class="pre-combobox-toggle" id="pre-worker-toggle" aria-label="Mostrar lista de operarios" tabindex="-1">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                  </button>
+                  <ul class="pre-combobox-list hidden" id="pre-worker-listbox" role="listbox" aria-label="Operarios disponibles"></ul>
+                  <select id="pre-worker" class="pre-select sr-only" tabindex="-1" aria-hidden="true" required>
+                    <option value="">Selecciona operario...</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="pre-worker-manual hidden" id="pre-worker-manual-field">
+                <div class="pre-field">
+                  <label for="pre-worker-code">Código del operativo</label>
+                  <input id="pre-worker-code" type="text" class="pre-input" maxlength="20" placeholder="Ej. 0142">
+                </div>
+                <div class="pre-field">
+                  <label for="pre-worker-name">Nombre del operativo</label>
+                  <input id="pre-worker-name" type="text" class="pre-input" maxlength="120" placeholder="Nombre completo">
+                </div>
+              </div>
+
+              <div class="pre-field">
+                <label for="pre-lote">Lote</label>
+                <input id="pre-lote" type="text" class="pre-input" maxlength="250" placeholder="Ej. Lote 04" required>
+              </div>
+
+              <div class="pre-voice-msg" id="pre-voice-msg" hidden>
+                🎙️ Escuchando... di la labor, los operativos y &quot;siguiente&quot; para continuar
+              </div>
+
+              <div class="pre-two-btns">
+                <button type="button" class="pre-btn pre-btn-voice" id="pre-voice-btn" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                    <line x1="12" y1="19" x2="12" y2="22" />
+                  </svg>
+                  Voz
+                </button>
+                <button type="submit" class="pre-btn pre-btn-primary" id="pre-next-btn">
+                  Siguiente →
+                </button>
+              </div>
+            </form>
+
+            <div class="pre-assignments-header">
+              <span>Labores asignadas</span>
+              <span class="pre-badge" id="pre-count-badge">0 operarios</span>
+            </div>
+
+            <div class="pre-list" id="pre-list"></div>
+            <div class="pre-empty-state" id="pre-empty">
+              <strong>Sin asignaciones todavía</strong>
+              <span>Selecciona operativo, labor y lote arriba y pulsa Siguiente →.</span>
+            </div>
+          </div>
+
+          <div class="rep-panel hidden" id="reparto-panel">
+            <div class="pre-screen-nav rep-screen-nav">
+              <button class="pre-btn-back" id="rep-back" type="button" aria-label="Atrás">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+              </button>
+              <div class="pre-screen-heading">
+                <h1 id="rep-title">REPARTO DE HOY</h1>
+                <p id="rep-subtitle">Fecha de hoy</p>
+              </div>
+            </div>
+
+            <div class="stats-row">
+              <div class="stat-box">
+                <span>Presentes</span>
+                <strong class="rep-stat-present" id="rep-present">0</strong>
+              </div>
+              <div class="stat-box">
+                <span>Ausentes</span>
+                <strong class="rep-stat-absent" id="rep-absent">0</strong>
+              </div>
+            </div>
+
+            <div class="rep-list" id="reparto-list"></div>
+          </div>
+
+          <div class="cie-panel hidden" id="cierre-panel">
+            <div class="pre-screen-nav cie-screen-nav">
+              <button class="pre-btn-back" id="cie-back" type="button" aria-label="Atrás">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+              </button>
+              <div class="pre-screen-heading">
+                <h1 id="cie-title">CIERRE</h1>
+                <p id="cie-subtitle">Fecha de hoy</p>
+              </div>
+              <span class="cie-status-pill hidden" id="cie-status-pill">Enviado a nómina</span>
+            </div>
+
+            <div class="cie-hint-card" id="cie-hint-card">
+              <p id="cie-hint-text">Toca cada labor para ingresar el avance y las horas de cada operario.</p>
+            </div>
+
+            <div class="cie-progress-card" id="cie-progress-card">
+              <div class="cie-progress-top">
+                <span class="cie-progress-label" id="cie-progress-label">Avance del cierre</span>
+                <strong class="cie-progress-count" id="cie-progress-count">0 de 0 tareas registradas</strong>
+              </div>
+              <div class="cie-progress-track" aria-hidden="true">
+                <div class="cie-progress-fill" id="cie-progress-fill" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div class="cie-list" id="cierre-list"></div>
+          </div>
+
+          <form id="rdt-form" novalidate>
+            <div class="form-actions">
+              <button class="button button-quiet" id="reset-report" type="button">Limpiar formulario</button>
+              <div class="action-group">
+                <button class="button button-primary" id="save-plan" type="button">Guardar asignación <span aria-hidden="true">→</span></button>
+                <button class="button button-primary hidden" id="pass-list" type="button">Iniciar jornada <span aria-hidden="true">→</span></button>
+                <button class="button button-secondary hidden" id="save-cierre-progress" type="button">Guardar avance</button>
+                <button class="button button-primary hidden" id="send-report" type="button">Cerrar jornada y enviar <span aria-hidden="true">→</span></button>
+              </div>
+            </div>
+          </form>
+        </section>
+
+        <section class="view-panel hidden" id="planning-view">
+          <div class="pre-screen-nav list-screen-nav">
+            <button class="pre-btn-back" id="planning-back" type="button" aria-label="Atrás">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg>
+            </button>
+            <div class="pre-screen-heading">
+              <h1 id="planning-title">JORNADA DE HOY</h1>
+              <p id="planning-summary">Las asignaciones guardadas aparecerán aquí para iniciar o cerrar la jornada.</p>
+            </div>
+            <button class="list-add-btn" id="new-plan" type="button" aria-label="Programar jornada"><span aria-hidden="true">＋</span><span class="list-add-text">Programar</span></button>
+          </div>
+          <div class="cie-hint-card"><p>Toca una jornada para confirmar asistencia o registrar el rendimiento al cierre.</p></div>
+          <div class="job-list" id="planning-rows"></div>
+          <div class="history-empty list-empty" id="planning-empty">
+            <span class="empty-icon" aria-hidden="true">✓</span>
+            <strong id="planning-empty-title">No hay jornadas pendientes</strong>
+            <span id="planning-empty-description">Asigna las labores el día anterior y aparecerán aquí en la fecha programada.</span>
+          </div>
+        </section>
+
+        <section class="view-panel hidden" id="history-view">
+          <div class="pre-screen-nav list-screen-nav">
+            <button class="pre-btn-back" id="history-back" type="button" aria-label="Atrás">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg>
+            </button>
+            <div class="pre-screen-heading">
+              <h1>HISTORIAL</h1>
+              <p id="history-summary">Tus reportes aparecerán aquí.</p>
+            </div>
+            <button class="list-add-btn" id="new-report" type="button" aria-label="Nuevo reporte"><span aria-hidden="true">＋</span><span class="list-add-text">Nuevo</span></button>
+          </div>
+          <div class="job-list" id="history-rows"></div>
+          <div class="history-load-more hidden" id="history-load-more-wrap">
+            <button class="button button-secondary" id="history-load-more" type="button">Cargar reportes anteriores</button>
+          </div>
+          <div class="history-empty list-empty" id="history-empty">
+            <span class="empty-icon" aria-hidden="true">◷</span>
+            <strong>Aún no hay reportes guardados</strong>
+            <span>Guarda un borrador para verlo en el historial.</span>
+          </div>
+        </section>
+
+        <section class="view-panel hidden admin-view" id="admin-view" aria-labelledby="admin-title">
+          <div class="page-heading admin-page-heading">
+            <div>
+              <div class="eyebrow" id="admin-eyebrow">CONFIGURACIÓN DEL SISTEMA</div>
+              <h1 id="admin-title">Administración</h1>
+              <p id="admin-subtitle">Gestiona coordinadores, operativos y labores disponibles en RDT.</p>
+            </div>
+            <div class="admin-header-actions">
+              <label class="admin-farm-filter hidden" id="admin-farm-filter-wrap">
+                <span>Finca</span>
+                <select id="admin-farm-filter" aria-label="Filtrar por finca">
+                  <option value="">Todas las fincas</option>
+                  <option value="Taiwan">Taiwan</option>
+                  <option value="Tábano">Tábano</option>
+                  <option value="Venecia">Venecia</option>
+                </select>
+              </label>
+              <button class="button button-secondary" id="admin-refresh" type="button">Actualizar</button>
+            </div>
+          </div>
+          <div class="admin-tabs" role="tablist" aria-label="Secciones de administración">
+            <button type="button" class="admin-tab active" role="tab" aria-selected="true" data-admin-tab="dashboard">Dashboard</button>
+            <button type="button" class="admin-tab" id="admin-tab-farms" role="tab" aria-selected="false" data-admin-tab="farms" hidden>Fincas <span class="admin-tab-badge" id="admin-tab-farms-count">0</span></button>
+            <button type="button" class="admin-tab" id="admin-tab-farm-admins" role="tab" aria-selected="false" data-admin-tab="farm-admins" hidden>Administrativos <span class="admin-tab-badge" id="admin-tab-farm-admins-count">0</span></button>
+            <button type="button" class="admin-tab" id="admin-tab-almacenistas" role="tab" aria-selected="false" data-admin-tab="almacenistas">Almacenista <span class="admin-tab-badge" id="admin-tab-almacenistas-count">0</span></button>
+            <button type="button" class="admin-tab" role="tab" aria-selected="false" data-admin-tab="coordinators">Coordinadores <span class="admin-tab-badge" id="admin-tab-coordinators-count">0</span></button>
+            <button type="button" class="admin-tab" role="tab" aria-selected="false" data-admin-tab="workers">Operativos <span class="admin-tab-badge" id="admin-tab-workers-count">0</span></button>
+            <button type="button" class="admin-tab" role="tab" aria-selected="false" data-admin-tab="labors">Labores <span class="admin-tab-badge" id="admin-tab-labors-count">0</span></button>
+          </div>
+          <div class="admin-columns">
+            <section class="admin-panel admin-dashboard-panel active" role="tabpanel" data-admin-panel="dashboard" aria-labelledby="dash-section-title">
+              <h2 class="sr-only" id="dash-section-title">Dashboard de Finca</h2>
+              <div class="dash-kpi-grid">
+                <article class="dash-kpi-card">
+                  <div class="dash-kpi-head">
+                    <span>Operativos activos</span>
+                    <span class="dash-kpi-pill" id="dash-kpi-attendance-pill" hidden>0% asist.</span>
+                  </div>
+                  <div class="dash-kpi-metric-row">
+                    <strong class="dash-kpi-value" id="dash-kpi-workers">0</strong>
+                    <div class="dash-spark" id="dash-spark-workers" aria-hidden="true"></div>
+                  </div>
+                  <p class="dash-kpi-sub" id="dash-kpi-workers-sub">En padrón de la finca</p>
+                  <button type="button" class="dash-kpi-link" data-dash-goto="workers">Gestionar operativos →</button>
+                </article>
+                <article class="dash-kpi-card">
+                  <div class="dash-kpi-head">
+                    <span>Coordinadores asignados</span>
+                    <span class="dash-kpi-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 8v6m-3-3h6"/></svg>
+                    </span>
+                  </div>
+                  <strong class="dash-kpi-value" id="dash-kpi-coordinators">0</strong>
+                  <div class="dash-kpi-chips">
+                    <span class="dash-chip" id="dash-kpi-coord-campo">0 Campo</span>
+                    <span class="dash-chip is-alt" id="dash-kpi-coord-empacadora">0 Empacadora</span>
+                  </div>
+                  <div class="dash-kpi-splitbar" aria-hidden="true">
+                    <span class="is-campo" id="dash-bar-coords-campo" style="width:50%"></span>
+                    <span class="is-empacadora" id="dash-bar-coords-emp" style="width:50%"></span>
+                  </div>
+                  <button type="button" class="dash-kpi-link" data-dash-goto="coordinators">Gestionar coordinadores →</button>
+                </article>
+                <article class="dash-kpi-card">
+                  <div class="dash-kpi-head">
+                    <span>Labores registradas</span>
+                    <span class="dash-kpi-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6m-6 4h4"/></svg>
+                    </span>
+                  </div>
+                  <strong class="dash-kpi-value" id="dash-kpi-labors">0</strong>
+                  <div class="dash-kpi-chips">
+                    <span class="dash-chip" id="dash-kpi-labors-campo">0 Campo</span>
+                    <span class="dash-chip is-alt" id="dash-kpi-labors-empacadora">0 Empacadora</span>
+                  </div>
+                  <div class="dash-kpi-splitbar" aria-hidden="true">
+                    <span class="is-campo" id="dash-bar-labors-campo" style="width:50%"></span>
+                    <span class="is-empacadora" id="dash-bar-labors-emp" style="width:50%"></span>
+                  </div>
+                  <button type="button" class="dash-kpi-link" data-dash-goto="labors">Gestionar labores →</button>
+                </article>
+                <article class="dash-kpi-card">
+                  <div class="dash-kpi-head">
+                    <span>Prerepartos y cierres</span>
+                    <span class="dash-kpi-pill is-primary" id="dash-kpi-close-rate">0% cerrados</span>
+                  </div>
+                  <strong class="dash-kpi-value" id="dash-kpi-reports-total">0</strong>
+                  <div class="dash-kpi-chips">
+                    <span class="dash-chip is-draft" id="dash-kpi-prereparto">0 programados</span>
+                    <span class="dash-chip is-active" id="dash-kpi-jornada">0 en jornada</span>
+                    <span class="dash-chip is-sent" id="dash-kpi-enviado">0 cerrados</span>
+                  </div>
+                </article>
+              </div>
+              <section class="dash-charts-section" id="dash-charts-section" aria-label="Gráficos operativos">
+                <div class="dash-charts-toolbar">
+                  <span class="dash-charts-toolbar-label">Análisis operativo</span>
+                  <div class="dash-charts-controls">
+                    <div class="dash-filter-group" role="group" aria-label="Filtrar gráficos por sección">
+                      <button type="button" class="dash-filter-btn active" data-dash-section="ALL">Todas</button>
+                      <button type="button" class="dash-filter-btn" data-dash-section="Campo">Campo</button>
+                      <button type="button" class="dash-filter-btn" data-dash-section="Empacadora">Empacadora</button>
+                    </div>
+                    <div class="dash-filter-group" role="group" aria-label="Rango de días">
+                      <button type="button" class="dash-filter-btn" data-dash-range="7">7 días</button>
+                      <button type="button" class="dash-filter-btn active" data-dash-range="14">14 días</button>
+                      <button type="button" class="dash-filter-btn" data-dash-range="30">30 días</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="dash-charts-row dash-charts-row-main">
+                  <article class="dash-chart-card">
+                    <div class="dash-chart-head">
+                      <div>
+                        <h3>Evolución de jornadas y asistencia diaria</h3>
+                        <p>Prerepartos, jornadas activas y cierres por día junto al % de asistencia confirmada.</p>
+                      </div>
+                      <div class="dash-chart-legend">
+                        <span><i style="background:#1B5E20"></i>Cerrados</span>
+                        <span><i style="background:#D97706"></i>En jornada</span>
+                        <span><i style="background:#94A3B8"></i>Programados</span>
+                        <span><i class="is-line" style="background:#4F46E5"></i>% Asist.</span>
+                      </div>
+                    </div>
+                    <div class="dash-chart-body" id="dash-chart-daily"></div>
+                  </article>
+                  <article class="dash-chart-card dash-donut-card">
+                    <div class="dash-chart-head">
+                      <div>
+                        <h3>Estado de jornadas</h3>
+                        <p>Proporción de cumplimiento de cierres.</p>
+                      </div>
+                    </div>
+                    <div class="dash-donut-wrap" id="dash-chart-donut"></div>
+                    <div class="dash-donut-legend" id="dash-chart-donut-legend"></div>
+                  </article>
+                </div>
+                <div class="dash-charts-row dash-charts-row-secondary">
+                  <article class="dash-chart-card">
+                    <div class="dash-chart-head">
+                      <div>
+                        <h3>Labores con mayor ejecución</h3>
+                        <p id="dash-chart-labors-sub">Tareas registradas y horas acumuladas por labor.</p>
+                      </div>
+                      <div class="dash-chart-legend">
+                        <span><i style="background:#2E7D32"></i>Campo</span>
+                        <span><i style="background:#4F46E5"></i>Empacadora</span>
+                      </div>
+                    </div>
+                    <div class="dash-hbar-list" id="dash-chart-labors"></div>
+                  </article>
+                  <article class="dash-chart-card">
+                    <div class="dash-chart-head">
+                      <div>
+                        <h3 id="dash-chart-compare-title">Carga operativa por finca</h3>
+                        <p id="dash-chart-compare-sub">Operativos asignados en Campo vs Empacadora.</p>
+                      </div>
+                      <div class="dash-chart-legend">
+                        <span><i style="background:#2E7D32"></i>Campo</span>
+                        <span><i style="background:#4F46E5"></i>Empacadora</span>
+                      </div>
+                    </div>
+                    <div class="dash-chart-body" id="dash-chart-compare"></div>
+                  </article>
+                </div>
+                <div class="dash-chart-tooltip" id="dash-chart-tooltip" role="tooltip"></div>
+              </section>
+              <section class="dash-recent-card" aria-labelledby="dash-recent-title">
+                <div class="dash-recent-head">
+                  <div>
+                    <h3 id="dash-recent-title">Prerepartos y cierres recientes</h3>
+                    <p id="dash-recent-subtitle">Seguimiento operativo de jornadas en la finca asignada.</p>
+                  </div>
+                  <div class="dash-filters">
+                    <div class="dash-filter-group" role="group" aria-label="Filtrar por estado">
+                      <button type="button" class="dash-filter-btn active" data-dash-status="ALL">Todos</button>
+                      <button type="button" class="dash-filter-btn" data-dash-status="BORRADOR">Programados</button>
+                      <button type="button" class="dash-filter-btn" data-dash-status="EN_JORNADA">En jornada</button>
+                      <button type="button" class="dash-filter-btn" data-dash-status="ENVIADO">Cerrados</button>
+                    </div>
+                    <div class="dash-filter-group" role="group" aria-label="Filtrar por sección">
+                      <button type="button" class="dash-filter-btn active" data-dash-section="ALL">Todas</button>
+                      <button type="button" class="dash-filter-btn" data-dash-section="Campo">Campo</button>
+                      <button type="button" class="dash-filter-btn" data-dash-section="Empacadora">Empacadora</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="dash-recent-list" id="dash-recent-reports"></div>
+                <p class="admin-empty" id="dash-recent-empty" hidden>No hay prerepartos ni cierres registrados para los filtros seleccionados.</p>
+              </section>
+            </section>
+            <section class="admin-panel" role="tabpanel" data-admin-panel="farms" aria-labelledby="admin-farms-title">
+              <div class="admin-panel-heading">
+                <div class="admin-panel-title">
+                  <span class="admin-panel-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><path d="M5 20V9l7-5 7 5v11"/><path d="M9 20v-5h6v5"/></svg>
+                  </span>
+                  <span class="admin-panel-copy"><small>Configuración global</small><h2 id="admin-farms-title">Fincas</h2></span>
+                  <span class="admin-count" id="admin-farms-count" aria-label="0 fincas">0</span>
+                </div>
+                <button class="button button-primary" type="button" data-admin-create="farm">+ Nueva finca</button>
+              </div>
+              <label class="admin-search"><span class="sr-only">Buscar fincas</span><span aria-hidden="true">⌕</span><input type="search" placeholder="Buscar por nombre, sociedad o código..." data-admin-search="farms"></label>
+              <div class="admin-list" id="admin-farms-list"></div>
+              <p class="admin-empty" id="admin-farms-empty" hidden>No hay fincas registradas.</p>
+            </section>
+            <section class="admin-panel" role="tabpanel" data-admin-panel="farm-admins" aria-labelledby="admin-farm-admins-title">
+              <div class="admin-panel-heading">
+                <div class="admin-panel-title">
+                  <span class="admin-panel-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3Z"/><circle cx="12" cy="10" r="2.5"/><path d="M8.5 16.5a4.5 4.5 0 0 1 7 0"/></svg>
+                  </span>
+                  <span class="admin-panel-copy"><small>Gestión de accesos (1 por finca)</small><h2 id="admin-farm-admins-title">Administrativos de Finca</h2></span>
+                  <span class="admin-count" id="admin-farm-admins-count" aria-label="0 administrativos">0</span>
+                </div>
+                <button class="button button-primary" type="button" data-admin-create="farm-admin">+ Nuevo administrativo</button>
+              </div>
+              <div class="admin-farm-status-strip" id="admin-farm-admins-status" aria-label="Disponibilidad de fincas"></div>
+              <label class="admin-search"><span class="sr-only">Buscar administrativos</span><span aria-hidden="true">⌕</span><input type="search" placeholder="Buscar por nombre, usuario o finca..." data-admin-search="farm-admins"></label>
+              <div class="admin-list" id="admin-farm-admins-list"></div>
+              <p class="admin-empty" id="admin-farm-admins-empty" hidden>No hay administrativos de finca registrados.</p>
+            </section>
+            <section class="admin-panel" role="tabpanel" data-admin-panel="almacenistas" aria-labelledby="admin-almacenistas-title">
+              <div class="admin-panel-heading">
+                <div class="admin-panel-title">
+                  <span class="admin-panel-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16v13H4z"/><path d="M8 7V4h8v3"/><path d="M8 12h8m-8 4h5"/></svg>
+                  </span>
+                  <span class="admin-panel-copy"><small>Nómina y tarifas (1 por finca)</small><h2 id="admin-almacenistas-title">Almacenista</h2></span>
+                  <span class="admin-count" id="admin-almacenistas-count" aria-label="0 almacenistas">0</span>
+                </div>
+                <button class="button button-primary" type="button" data-admin-create="almacenista">+ Nuevo almacenista</button>
+              </div>
+              <div class="admin-farm-status-strip" id="admin-almacenistas-status" aria-label="Disponibilidad de almacenista por finca"></div>
+              <label class="admin-search"><span class="sr-only">Buscar almacenista</span><span aria-hidden="true">⌕</span><input type="search" placeholder="Buscar por nombre, usuario o finca..." data-admin-search="almacenistas"></label>
+              <div class="admin-list" id="admin-almacenistas-list"></div>
+              <p class="admin-empty" id="admin-almacenistas-empty" hidden>No hay almacenistas registrados.</p>
+            </section>
+            <section class="admin-panel" role="tabpanel" data-admin-panel="coordinators" aria-labelledby="admin-coordinators-title">
+              <div class="admin-panel-heading">
+                <div class="admin-panel-title">
+                  <span class="admin-panel-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 8v6m-3-3h6"/></svg>
+                  </span>
+                  <span class="admin-panel-copy"><small>Gestión operativa</small><h2 id="admin-coordinators-title">Coordinadores</h2></span>
+                  <span class="admin-count" id="admin-coordinators-count" aria-label="0 coordinadores">0</span>
+                </div>
+                <button class="button button-primary" type="button" data-admin-create="coordinator">+ Nuevo coordinador</button>
+              </div>
+              <div class="admin-panel-toolbar">
+                <label class="admin-search"><span class="sr-only">Buscar coordinadores</span><span aria-hidden="true">⌕</span><input type="search" placeholder="Buscar coordinador..." data-admin-search="coordinators"></label>
+                <label class="admin-farm-filter admin-panel-farm-filter hidden" id="admin-coordinators-farm-filter-wrap">
+                  <span>Finca</span>
+                  <select id="admin-coordinators-farm-filter" data-admin-panel-farm-filter="coordinators" aria-label="Filtrar coordinadores por finca">
+                    <option value="">Todas las fincas</option>
+                  </select>
+                </label>
+                <div class="dash-filter-group" role="group" aria-label="Filtrar coordinadores por sección">
+                  <button type="button" class="dash-filter-btn active" data-admin-coord-section="ALL">Todas</button>
+                  <button type="button" class="dash-filter-btn" data-admin-coord-section="Campo">Campo</button>
+                  <button type="button" class="dash-filter-btn" data-admin-coord-section="Empacadora">Empacadora</button>
+                </div>
+              </div>
+              <div class="admin-list" id="admin-coordinators-list"></div>
+              <p class="admin-empty" id="admin-coordinators-empty" hidden>No hay coordinadores que coincidan con la búsqueda.</p>
+            </section>
+            <section class="admin-panel" role="tabpanel" data-admin-panel="workers" aria-labelledby="admin-workers-title">
+              <div class="admin-panel-heading">
+                <div class="admin-panel-title">
+                  <span class="admin-panel-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19h18"/><path d="M5 19v-7l7-7 7 7v7"/><path d="M9 19v-5h6v5"/><path d="M12 5V3m-2 2h4"/></svg>
+                  </span>
+                  <span class="admin-panel-copy"><small>Gestión operativa</small><h2 id="admin-workers-title">Operativos</h2></span>
+                  <span class="admin-count" id="admin-workers-count" aria-label="0 operativos">0</span>
+                </div>
+                <button class="button button-primary" type="button" data-admin-create="worker">+ Nuevo operativo</button>
+              </div>
+              <div class="admin-panel-toolbar">
+                <label class="admin-search"><span class="sr-only">Buscar operativos</span><span aria-hidden="true">⌕</span><input type="search" placeholder="Buscar por código, nombre o finca..." data-admin-search="workers"></label>
+                <label class="admin-farm-filter admin-panel-farm-filter hidden" id="admin-workers-farm-filter-wrap">
+                  <span>Finca</span>
+                  <select id="admin-workers-farm-filter" data-admin-panel-farm-filter="workers" aria-label="Filtrar operativos por finca">
+                    <option value="">Todas las fincas</option>
+                  </select>
+                </label>
+              </div>
+              <div class="admin-list" id="admin-workers-list"></div>
+              <p class="admin-empty" id="admin-workers-empty" hidden>No hay operativos que coincidan con la búsqueda.</p>
+            </section>
+            <section class="admin-panel" role="tabpanel" data-admin-panel="labors" aria-labelledby="admin-labors-title">
+              <div class="admin-panel-heading">
+                <div class="admin-panel-title">
+                  <span class="admin-panel-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h13V8H3z"/><path d="M16 11h3l2 3v3h-5"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M6 8V5h7v3"/></svg>
+                  </span>
+                  <span class="admin-panel-copy"><small>Gestión operativa</small><h2 id="admin-labors-title">Labores</h2></span>
+                  <span class="admin-count" id="admin-labors-count" aria-label="0 labores">0</span>
+                </div>
+                <button class="button button-primary" type="button" data-admin-create="labor">+ Nueva labor</button>
+              </div>
+              <div class="admin-panel-toolbar">
+                <label class="admin-search"><span class="sr-only">Buscar labores</span><span aria-hidden="true">⌕</span><input type="search" placeholder="Buscar por código, nombre, unidad o proceso..." data-admin-search="labors"></label>
+                <div class="dash-filter-group" role="group" aria-label="Filtrar labores por sección">
+                  <button type="button" class="dash-filter-btn active" data-admin-labor-section="ALL">Todas</button>
+                  <button type="button" class="dash-filter-btn" data-admin-labor-section="Campo">Campo</button>
+                  <button type="button" class="dash-filter-btn" data-admin-labor-section="Empacadora">Empacadora</button>
+                </div>
+              </div>
+              <div class="admin-list" id="admin-labors-list"></div>
+              <p class="admin-empty" id="admin-labors-empty" hidden>No hay labores que coincidan con la búsqueda.</p>
+            </section>
+          </div>
+        </section>
+
+        <section class="view-panel hidden admin-view" id="payroll-view" aria-labelledby="payroll-title">
+          <div class="page-heading admin-page-heading">
+            <div>
+              <div class="eyebrow" id="payroll-eyebrow">NÓMINA DE FINCA</div>
+              <h1 id="payroll-title">Almacenista</h1>
+              <p id="payroll-subtitle">Organiza la nómina de trabajadores, diligencia tarifas/códigos externos y genera consolidados por período.</p>
+            </div>
+            <div class="admin-header-actions">
+              <button class="button button-secondary" id="payroll-refresh" type="button">Actualizar</button>
+            </div>
+          </div>
+          <div class="admin-tabs" role="tablist" aria-label="Secciones de nómina">
+            <button type="button" class="admin-tab active" role="tab" aria-selected="true" data-payroll-tab="reports">Reportes RDT <span class="admin-tab-badge" id="payroll-tab-reports-count">0</span></button>
+            <button type="button" class="admin-tab" role="tab" aria-selected="false" data-payroll-tab="catalog">Tarifas y Códigos</button>
+            <button type="button" class="admin-tab" role="tab" aria-selected="false" data-payroll-tab="consolidated">Consolidados por Período</button>
+          </div>
+          <div class="admin-columns">
+            <section class="admin-panel active" role="tabpanel" data-payroll-panel="reports">
+              <div class="payroll-filters-box" id="payroll-filters-box">
+                <button
+                  type="button"
+                  class="payroll-filters-toggle"
+                  id="payroll-filters-toggle"
+                  aria-expanded="false"
+                  aria-controls="payroll-filters-body"
+                >
+                  <span class="payroll-filters-toggle-main">
+                    <strong>Filtros</strong>
+                    <span class="admin-count payroll-filters-badge" id="payroll-filters-badge" hidden>0</span>
+                  </span>
+                  <span class="payroll-filters-summary" id="payroll-filters-summary">Sin filtros activos</span>
+                  <span class="payroll-filters-chevron" aria-hidden="true">▾</span>
+                </button>
+                <div class="admin-panel-toolbar payroll-filters" id="payroll-filters-body">
+                  <label class="admin-field"><span>Año</span><select id="payroll-filter-year" aria-label="Filtrar por año"></select></label>
+                  <label class="admin-field"><span>Semana</span><select id="payroll-filter-week" aria-label="Filtrar por número de semana"><option value="">Todas</option></select></label>
+                  <label class="admin-field"><span>Desde</span><input type="date" id="payroll-filter-start"></label>
+                  <label class="admin-field"><span>Hasta</span><input type="date" id="payroll-filter-end"></label>
+                  <label class="admin-field"><span>Sección</span><select id="payroll-filter-section"><option value="">Todas</option><option value="Campo">Campo</option><option value="Empacadora">Empacadora</option></select></label>
+                  <label class="admin-field"><span>Estado nómina</span><select id="payroll-filter-status"><option value="">Todos</option><option value="PENDIENTE">Pendiente</option><option value="REVISADO">Revisado</option><option value="LIQUIDADO">Liquidado</option></select></label>
+                </div>
+              </div>
+              <div class="admin-list" id="payroll-reports-list"></div>
+              <p class="admin-empty" id="payroll-reports-empty" hidden>No hay reportes enviados para los filtros seleccionados.</p>
+            </section>
+            <section class="admin-panel" role="tabpanel" data-payroll-panel="catalog">
+              <div class="payroll-farm-settings-card">
+                <label class="admin-field"><span>Cód. Finca SMSolucion</span><input id="payroll-farm-ext-code" maxlength="20" placeholder="Ej. 007"></label>
+                <label class="admin-field"><span>Código Documento</span><input id="payroll-farm-doc-code" type="number" min="1" max="999999" value="19"></label>
+                <button class="button button-primary" id="payroll-farm-settings-save" type="button">Guardar configuración</button>
+              </div>
+              <div class="admin-panel-toolbar payroll-catalog-toolbar">
+                <label class="admin-search"><span class="sr-only">Buscar labor</span><span aria-hidden="true">⌕</span><input type="search" id="payroll-catalog-search" placeholder="Buscar labor por nombre o código..."></label>
+                <button class="button button-primary" id="payroll-create-labor-btn" type="button">+ Nueva labor</button>
+              </div>
+              <div class="payroll-table-wrap">
+                <table class="payroll-table">
+                  <thead><tr><th>Labor</th><th>Cód. Externo</th><th>Valor Unidad</th><th>% Recargo</th><th>Acciones</th></tr></thead>
+                  <tbody id="payroll-catalog-tbody"></tbody>
+                </table>
+              </div>
+            </section>
+            <section class="admin-panel" role="tabpanel" data-payroll-panel="consolidated">
+              <form id="payroll-period-form" class="payroll-farm-settings-card">
+                <label class="admin-field"><span>Código Período *</span><input id="payroll-period-code" maxlength="30" placeholder="Ej. 2026121" required></label>
+                <label class="admin-field"><span>Año</span><select id="payroll-period-year" aria-label="Año del período"></select></label>
+                <label class="admin-field"><span>Semana</span><select id="payroll-period-week" aria-label="Semana del período"><option value="">Personalizado</option></select></label>
+                <label class="admin-field"><span>Fecha Inicio *</span><input id="payroll-period-start" type="date" required></label>
+                <label class="admin-field"><span>Fecha Fin *</span><input id="payroll-period-end" type="date" required></label>
+                <button class="button button-primary" type="submit">Crear período</button>
+              </form>
+              <details class="payroll-periods-dropdown" id="payroll-periods-dropdown" open>
+                <summary class="payroll-periods-summary">
+                  <span class="payroll-periods-summary-main">
+                    <strong>Períodos creados</strong>
+                    <span class="admin-count" id="payroll-periods-count">0</span>
+                  </span>
+                  <span class="payroll-periods-summary-hint" id="payroll-periods-summary-hint">Selecciona un período para ver su consolidado o gestionar su estado</span>
+                  <span class="payroll-periods-chevron" aria-hidden="true">▾</span>
+                </summary>
+                <div class="payroll-periods-body">
+                  <div class="admin-list" id="payroll-periods-list"></div>
+                </div>
+              </details>
+              <div class="payroll-farm-settings-card payroll-consolidated-controls">
+                <label class="admin-field payroll-period-select-field"><span>Período</span><select id="payroll-consolidated-period"><option value="">Rango de fechas libre</option></select></label>
+                <label class="admin-field"><span>Desde</span><input id="payroll-consolidated-start" type="date"></label>
+                <label class="admin-field"><span>Hasta</span><input id="payroll-consolidated-end" type="date"></label>
+                <label class="admin-field"><span>Sección</span><select id="payroll-consolidated-section"><option value="">Todas</option><option value="Campo">Campo</option><option value="Empacadora">Empacadora</option></select></label>
+                <button class="button button-secondary" id="payroll-consolidated-preview-btn" type="button">Vista previa</button>
+                <button class="button button-primary" id="payroll-consolidated-export-btn" type="button">Exportar Consolidado Excel</button>
+              </div>
+              <div id="payroll-consolidated-preview" aria-live="polite"></div>
+            </section>
+          </div>
+        </section>
+
+        <footer class="app-footer">
+          <span>RDT Digital <span class="footer-dot">·</span> Fincas Taiwan, Tábano y Venecia</span>
+          <div class="footer-meta">
+            <button type="button" class="offline-indicator" id="offline-indicator" title="Estado de sincronización">
+              <span class="offline-dot" aria-hidden="true"></span><span> Sincronizado con el servidor</span>
+            </button>
+            <span>Versión inicial</span>
+          </div>
+        </footer>
+      </main>
+    </div>
+
+    <dialog class="confirm-dialog admin-dialog" id="admin-dialog" aria-labelledby="admin-dialog-title">
+      <button class="admin-dialog-close" type="button" data-admin-close aria-label="Cerrar">x</button>
+      <span class="admin-step" id="admin-dialog-step">NUEVO REGISTRO</span>
+      <h2 id="admin-dialog-title">Nuevo registro</h2>
+      <p class="admin-dialog-description" id="admin-dialog-description"></p>
+      <form id="admin-farm-form" class="admin-form" data-admin-form="farm" hidden>
+        <label class="admin-field"><span>Nombre de la finca <i>*</i></span><input name="name" minlength="2" maxlength="60" placeholder="Ej. La Esperanza" required></label>
+        <label class="admin-field"><span>Sociedad / Empresa <i>*</i></span><input name="company" maxlength="80" list="admin-company-options" placeholder="Ej. Agrotes" required><datalist id="admin-company-options"><option value="Agrotes"></option><option value="Agrogaira"></option></datalist></label>
+        <label class="admin-field"><span>Cód. Finca SMSolucion</span><input name="externalCode" maxlength="20" placeholder="Ej. 012"></label>
+        <label class="admin-field"><span>Código Documento</span><input name="documentCode" type="number" min="1" max="999999" value="19"></label>
+        <p class="admin-form-error" role="alert" hidden></p>
+        <div class="dialog-actions"><button class="button button-secondary" type="button" data-admin-close>Cancelar</button><button class="button button-primary" id="admin-farm-submit" type="submit">Guardar finca</button></div>
+      </form>
+      <form id="admin-farm-admin-form" class="admin-form" data-admin-form="farm-admin" hidden>
+        <label class="admin-field"><span>Nombre completo <i>*</i></span><input name="name" maxlength="120" autocomplete="name" required></label>
+        <label class="admin-field"><span>Finca asignada <i>*</i></span><select name="farm" id="admin-farm-admin-farm" required></select><small>Cada finca admite únicamente un usuario administrativo asignado.</small></label>
+        <label class="admin-field"><span>Usuario <i>*</i></span><input name="username" minlength="3" maxlength="80" autocomplete="username" required></label>
+        <div class="admin-field">
+          <label for="admin-farm-admin-password">Contraseña <i id="admin-farm-admin-password-required">*</i></label>
+          <div class="password-input-wrap">
+            <input id="admin-farm-admin-password" name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+            <button class="password-toggle-btn" type="button" data-password-toggle="admin-farm-admin-password" aria-label="Mostrar contraseña" aria-controls="admin-farm-admin-password" aria-pressed="false" title="Mostrar contraseña">
+              <svg class="icon-eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="icon-eye-closed hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+            </button>
+          </div>
+          <small id="admin-farm-admin-password-hint">Mínimo 12 caracteres.</small>
+        </div>
+        <p class="admin-form-error" role="alert" hidden></p>
+        <div class="dialog-actions"><button class="button button-secondary" type="button" data-admin-close>Cancelar</button><button class="button button-primary" id="admin-farm-admin-submit" type="submit">Guardar administrativo</button></div>
+      </form>
+      <form id="admin-almacenista-form" class="admin-form" data-admin-form="almacenista" hidden>
+        <label class="admin-field"><span>Nombre completo <i>*</i></span><input name="name" maxlength="120" autocomplete="name" required></label>
+        <label class="admin-field"><span>Finca asignada <i>*</i></span><select name="farm" id="admin-almacenista-farm" required></select><small>Cada finca admite únicamente un almacenista asignado.</small></label>
+        <label class="admin-field"><span>Usuario <i>*</i></span><input name="username" minlength="3" maxlength="80" autocomplete="username" required></label>
+        <div class="admin-field">
+          <label for="admin-almacenista-password">Contraseña <i id="admin-almacenista-password-required">*</i></label>
+          <div class="password-input-wrap">
+            <input id="admin-almacenista-password" name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+            <button class="password-toggle-btn" type="button" data-password-toggle="admin-almacenista-password" aria-label="Mostrar contraseña" aria-controls="admin-almacenista-password" aria-pressed="false" title="Mostrar contraseña">
+              <svg class="icon-eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="icon-eye-closed hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+            </button>
+          </div>
+          <small id="admin-almacenista-password-hint">Mínimo 12 caracteres.</small>
+        </div>
+        <p class="admin-form-error" role="alert" hidden></p>
+        <div class="dialog-actions"><button class="button button-secondary" type="button" data-admin-close>Cancelar</button><button class="button button-primary" id="admin-almacenista-submit" type="submit">Guardar almacenista</button></div>
+      </form>
+      <form id="admin-coordinator-form" class="admin-form" data-admin-form="coordinator" hidden>
+        <label class="admin-field"><span>Nombre completo <i>*</i></span><input name="name" maxlength="120" autocomplete="name" required></label>
+        <div class="admin-locked-farm-badge" id="admin-coord-farm-locked" hidden></div>
+        <fieldset class="admin-fieldset" id="admin-farm-fieldset"><legend>Fincas autorizadas <i>*</i></legend><div class="admin-check-grid" id="admin-farm-options"></div></fieldset>
+        <fieldset class="admin-fieldset"><legend>Tipo de coordinador <i>*</i></legend><div class="admin-segmented" role="group" aria-label="Tipo de coordinador">
+          <button type="button" class="active" data-admin-type="Campo" aria-pressed="true">Campo</button>
+          <button type="button" data-admin-type="Empacadora" aria-pressed="false">Empacadora</button>
+        </div></fieldset>
+        <fieldset class="admin-fieldset"><legend>Operativos a cargo <small>(selecciona de los padrones)</small></legend><div class="admin-worker-checklist" id="admin-worker-checklist"></div></fieldset>
+        <label class="admin-field"><span>Usuario <i>*</i></span><input name="username" minlength="3" maxlength="80" autocomplete="username" required></label>
+        <div class="admin-field">
+          <label for="admin-coordinator-password">Contraseña <i id="admin-password-required">*</i></label>
+          <div class="password-input-wrap">
+            <input id="admin-coordinator-password" name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+            <button class="password-toggle-btn" type="button" data-password-toggle="admin-coordinator-password" aria-label="Mostrar contraseña" aria-controls="admin-coordinator-password" aria-pressed="false" title="Mostrar contraseña">
+              <svg class="icon-eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="icon-eye-closed hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+            </button>
+          </div>
+          <small id="admin-password-hint">Mínimo 12 caracteres.</small>
+        </div>
+        <p class="admin-form-error" role="alert" hidden></p>
+        <div class="dialog-actions"><button class="button button-secondary" type="button" data-admin-close>Cancelar</button><button class="button button-primary" id="admin-coord-submit" type="submit">Guardar coordinador</button></div>
+      </form>
+      <form id="admin-worker-form" class="admin-form" data-admin-form="worker" hidden>
+        <label class="admin-field"><span>Finca <i>*</i></span><select name="farm" required><option value="">Selecciona una finca</option><option>Taiwan</option><option>Tábano</option><option>Venecia</option></select></label>
+        <label class="admin-field"><span>Código del trabajador <i>*</i></span><input name="code" maxlength="20" required></label>
+        <label class="admin-field"><span>Nombre completo <i>*</i></span><input name="name" maxlength="120" required></label>
+        <p class="admin-form-error" role="alert" hidden></p>
+        <div class="dialog-actions"><button class="button button-secondary" type="button" data-admin-close>Cancelar</button><button class="button button-primary" type="submit">Guardar</button></div>
+      </form>
+      <form id="admin-labor-form" class="admin-form" data-admin-form="labor" hidden>
+        <label class="admin-field"><span>Código de la labor <i>*</i></span><input name="code" maxlength="80" pattern="[A-Za-z0-9][A-Za-z0-9_-]*" required></label>
+        <label class="admin-field"><span>Cód. Externo / SAP <small>(opcional)</small></span><input name="externalCode" maxlength="30" placeholder="Ej. 17"></label>
+        <label class="admin-field"><span>Nombre de la labor <i>*</i></span><input name="name" maxlength="120" required></label>
+        <label class="admin-field"><span>Unidad de medida <i>*</i></span><select name="unit" required>
+          <option value="">Selecciona una unidad</option><option>Hora</option><option>Jornal</option><option>Caja</option><option>Mata</option><option>Racimo</option><option>Bulto</option><option>Metro</option><option>Hectárea</option>
+        </select></label>
+        <label class="admin-field"><span>Sección <i>*</i></span><select name="coordinatorType" required>
+          <option value="">Selecciona una sección</option><option value="Campo">Campo</option><option value="Empacadora">Empacadora</option><option value="AMBAS">Ambas (Campo y Empacadora)</option>
+        </select></label>
+        <label class="admin-field"><span>Proceso <small>(opcional)</small></span><input name="process" maxlength="80" placeholder="Ej. Cultivo / campo, Empacadora, Personalizadas"></label>
+        <p class="admin-form-error" role="alert" hidden></p>
+        <div class="dialog-actions"><button class="button button-secondary" type="button" data-admin-close>Cancelar</button><button class="button button-primary" type="submit">Guardar</button></div>
+      </form>
+    </dialog>
+
+    <dialog class="confirm-dialog" id="send-dialog" aria-labelledby="dialog-title">
+      <div class="dialog-icon" aria-hidden="true">→</div>
+      <h2 id="dialog-title">¿Cerrar la jornada y enviar el reporte?</h2>
+      <p>Se enviarán a nómina la asistencia, el rendimiento realizado y las horas trabajadas. Después del envío no podrás modificar el reporte.</p>
+      <div class="dialog-actions">
+        <button class="button button-secondary" id="cancel-send" type="button">Seguir editando</button>
+        <button class="button button-primary" id="confirm-send" type="button">Cerrar jornada</button>
+      </div>
+    </dialog>
+    <dialog class="confirm-dialog reassign-dialog modern-reassign-dialog" id="reassign-dialog" aria-labelledby="reassign-title">
+      <h2 id="reassign-title">Reasignar operativo</h2>
+      <p class="reassign-subtitle" id="reassign-subtitle">Selecciona quién cubrirá esta tarea.</p>
+      <form id="reassign-form">
+        <div class="pre-field-head reassign-field-head">
+          <span class="pre-field-label">Operario disponible</span>
+          <button type="button" class="pre-manual-toggle hidden" id="reassign-manual-toggle" aria-pressed="false">
+            + Operario no registrado
+          </button>
+        </div>
+        <div class="reassign-field" id="reassign-select-wrap">
+          <label for="reassign-worker-select" class="sr-only">Operario disponible</label>
+          <select id="reassign-worker-select" class="pre-select"></select>
+        </div>
+        <div class="reassign-manual-fields hidden" id="reassign-manual-fields">
+          <label class="reassign-field">
+            <span>Código del operativo <i aria-hidden="true">*</i></span>
+            <input id="reassign-worker-code" type="search" inputmode="numeric" list="worker-options" maxlength="20" autocomplete="off">
+          </label>
+          <label class="reassign-field">
+            <span>Nombre del operativo <i aria-hidden="true">*</i></span>
+            <input id="reassign-worker-name" type="search" list="worker-name-options" maxlength="120" autocomplete="off">
+          </label>
+        </div>
+        <p class="reassign-error" id="reassign-error" role="alert" hidden></p>
+        <div class="reassign-two-btns">
+          <button class="pre-btn pre-btn-secondary" id="cancel-reassign" type="button">Cancelar</button>
+          <button class="pre-btn pre-btn-primary" type="submit">Reasignar</button>
+        </div>
+        <datalist id="worker-options"></datalist>
+        <datalist id="worker-name-options"></datalist>
+      </form>
+    </dialog>
+
+    <dialog class="confirm-dialog admin-dialog admin-report-dialog" id="admin-report-dialog" aria-labelledby="admin-report-dialog-title">
+      <button class="admin-dialog-close" type="button" data-admin-report-close aria-label="Cerrar">x</button>
+      <div class="admin-report-meta-tags" id="admin-report-dialog-tags"></div>
+      <h2 id="admin-report-dialog-title">Detalle del reporte</h2>
+      <p class="admin-dialog-description" id="admin-report-dialog-subtitle"></p>
+      <div class="admin-report-summary" id="admin-report-summary"></div>
+      <div class="admin-report-details" id="admin-report-details"></div>
+      <div class="dialog-actions admin-report-dialog-actions">
+        <button class="button button-secondary" type="button" data-admin-report-close>Cerrar</button>
+        <button class="button button-primary" id="admin-report-export-btn" type="button">Exportar Excel</button>
+      </div>
+    </dialog>
+    <dialog class="confirm-dialog admin-dialog payroll-report-dialog" id="payroll-report-dialog" aria-labelledby="payroll-dialog-title">
+      <button class="admin-dialog-close" type="button" data-payroll-dialog-close aria-label="Cerrar">x</button>
+      <h2 id="payroll-dialog-title">Revisar reporte en nómina</h2>
+      <p class="admin-dialog-description" id="payroll-dialog-subtitle"></p>
+      <form id="payroll-report-form">
+        <div class="payroll-farm-settings-card">
+          <label class="admin-field"><span>Período de Pago</span><input id="payroll-dialog-period-code" maxlength="30" placeholder="Ej. 2026121"></label>
+          <label class="admin-field"><span>Estado Nómina</span><select id="payroll-dialog-status"><option value="PENDIENTE">Pendiente</option><option value="REVISADO">Revisado</option><option value="LIQUIDADO">Liquidado</option></select></label>
+        </div>
+        <div class="payroll-table-wrap">
+          <table class="payroll-table">
+            <thead><tr><th>Trabajador</th><th>Labor / Lote</th><th>Unidades</th><th>Horas</th><th>Novedad</th><th>Cód. Labor</th><th>Valor Unit.</th><th>% Rec.</th><th>Observación</th></tr></thead>
+            <tbody id="payroll-dialog-details-tbody"></tbody>
+          </table>
+        </div>
+        <div class="dialog-actions">
+          <button class="button button-secondary" type="button" data-payroll-dialog-close>Cancelar</button>
+          <button class="button button-primary" type="submit">Guardar cambios</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog class="confirm-dialog admin-dialog admin-dialog-labor" id="payroll-labor-dialog" aria-labelledby="payroll-labor-dialog-title">
+      <button class="admin-dialog-close" type="button" data-payroll-labor-close aria-label="Cerrar">x</button>
+      <span class="admin-step" id="payroll-labor-dialog-step">TARIFAS Y CÓDIGOS · NUEVA LABOR</span>
+      <h2 id="payroll-labor-dialog-title">Nueva labor</h2>
+      <p class="admin-dialog-description" id="payroll-labor-dialog-description">Agrega una labor al catálogo de tu finca. Los campos de tarifa y código externo son opcionales.</p>
+      <form id="payroll-labor-form" class="admin-form" novalidate>
+        <label class="admin-field"><span>Código de la labor <i>*</i></span><input id="payroll-labor-code" name="code" maxlength="80" pattern="[A-Za-z0-9][A-Za-z0-9_-]*" placeholder="Ej. poda_sanitaria" required></label>
+        <label class="admin-field"><span>Nombre de la labor <i>*</i></span><input id="payroll-labor-name" name="name" maxlength="120" placeholder="Ej. Poda sanitaria" required></label>
+        <label class="admin-field"><span>Unidad de medida <i>*</i></span><select id="payroll-labor-unit" name="unit" required>
+          <option value="">Selecciona una unidad</option><option>Hora</option><option>Jornal</option><option>Caja</option><option>Mata</option><option>Racimo</option><option>Bulto</option><option>Metro</option><option>Hectárea</option>
+        </select></label>
+        <label class="admin-field"><span>Sección <i>*</i></span><select id="payroll-labor-section" name="coordinatorType" required>
+          <option value="">Selecciona una sección</option><option value="Campo">Campo</option><option value="Empacadora">Empacadora</option><option value="AMBAS">Ambas (Campo y Empacadora)</option>
+        </select></label>
+        <label class="admin-field"><span>Proceso <small>(opcional)</small></span><input id="payroll-labor-process" name="process" maxlength="80" placeholder="Ej. Cultivo / campo, Empacadora, Personalizadas"></label>
+        <div class="payroll-labor-rates-grid">
+          <label class="admin-field"><span>Cód. Externo <small>(opcional)</small></span><input id="payroll-labor-ext-code" name="externalCode" maxlength="30" placeholder="Cód. SAP/ext"></label>
+          <label class="admin-field"><span>Valor Unidad <small>(opcional)</small></span><input id="payroll-labor-unit-value" name="unitValue" type="number" min="0" step="0.01" placeholder="0"></label>
+          <label class="admin-field"><span>% Recargo <small>(opcional)</small></span><input id="payroll-labor-surcharge" name="surchargePct" type="number" min="0" max="500" step="0.1" placeholder="0"></label>
+        </div>
+        <p class="admin-form-error" id="payroll-labor-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button class="button button-secondary" type="button" data-payroll-labor-close>Cancelar</button>
+          <button class="button button-primary" id="payroll-labor-submit" type="submit">Crear labor</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog class="confirm-dialog admin-dialog" id="payroll-delete-labor-dialog" aria-labelledby="payroll-delete-labor-title">
+      <button class="admin-dialog-close" type="button" data-payroll-delete-close aria-label="Cerrar">x</button>
+      <span class="admin-step">CONFIRMAR ELIMINACIÓN</span>
+      <h2 id="payroll-delete-labor-title">¿Eliminar labor del catálogo?</h2>
+      <p class="admin-dialog-description" id="payroll-delete-labor-summary"></p>
+      <p class="payroll-delete-note" id="payroll-delete-labor-note"></p>
+      <p class="admin-form-error" id="payroll-delete-labor-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button class="button button-secondary" type="button" data-payroll-delete-close>Cancelar</button>
+        <button class="button button-danger" id="payroll-delete-labor-confirm" type="button">Eliminar labor</button>
+      </div>
+    </dialog>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>

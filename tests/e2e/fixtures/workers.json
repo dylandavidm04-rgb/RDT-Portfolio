@@ -1,0 +1,14 @@
+{
+  "Tábano": [
+    { "code": "123", "name": "Trabajador E2E Uno" },
+    { "code": "456", "name": "Trabajadora E2E Dos" }
+  ],
+  "Venecia": [
+    { "code": "V01", "name": "Trabajador E2E Venecia" },
+    { "code": "V02", "name": "Trabajadora E2E Venecia" }
+  ],
+  "Taiwan": [
+    { "code": "T01", "name": "Trabajador E2E Taiwan" },
+    { "code": "T02", "name": "Trabajadora E2E Taiwan" }
+  ]  
+}

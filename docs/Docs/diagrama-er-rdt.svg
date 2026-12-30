@@ -1,0 +1,505 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <defs>
+    <style>
+      .bg { fill: #0F172A; }
+      .grid { stroke: #1E293B; stroke-width: 1; }
+      .card { fill: #1E293B; stroke: #334155; stroke-width: 1.5; rx: 8; }
+      .hdr-farm { fill: #059669; }
+      .hdr-user { fill: #0284C7; }
+      .hdr-cat { fill: #D97706; }
+      .hdr-ops { fill: #4F46E5; }
+      .hdr-sys { fill: #475569; }
+      .title-text { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 20px; font-weight: 700; fill: #F8FAFC; }
+      .subtitle-text { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 13px; fill: #94A3B8; }
+      .tbl-name { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 14px; font-weight: 700; fill: #FFFFFF; }
+      .col-name { font-family: 'Consolas', 'Cascadia Code', monospace; font-size: 12.5px; fill: #E2E8F0; }
+      .col-type { font-family: 'Consolas', 'Cascadia Code', monospace; font-size: 11.5px; fill: #94A3B8; text-anchor: end; }
+      .pk-bg { fill: #F59E0B; rx: 3; }
+      .fk-bg { fill: #06B6D4; rx: 3; }
+      .uk-bg { fill: #8B5CF6; rx: 3; }
+      .badge-txt { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 9.5px; font-weight: 700; fill: #0F172A; text-anchor: middle; }
+      .row-sep { stroke: #334155; stroke-width: 0.7; opacity: 0.55; }
+      .rel-farm { fill: none; stroke: #34D399; stroke-width: 1.8; opacity: 0.85; }
+      .rel-user { fill: none; stroke: #38BDF8; stroke-width: 1.8; opacity: 0.85; }
+      .rel-work { fill: none; stroke: #FBBF24; stroke-width: 1.8; opacity: 0.85; }
+      .rel-rep { fill: none; stroke: #A78BFA; stroke-width: 2; opacity: 0.9; }
+      .card-lbl { font-family: 'Consolas', monospace; font-size: 11px; font-weight: 700; fill: #CBD5E1; }
+    </style>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#1E293B" />
+    </pattern>
+  </defs>
+
+  <!-- Background -->
+  <rect class="bg" width="1920" height="1080" />
+  <rect width="1920" height="1080" fill="url(#dots)" />
+
+  <!-- Top Title Bar -->
+  <rect x="40" y="20" width="560" height="46" rx="8" fill="#1E293B" stroke="#334155" stroke-width="1.5" />
+  <text x="60" y="48" class="title-text">Diagrama ER — RDT Digital (PostgreSQL · 12 tablas)</text>
+  <rect x="492" y="31" width="94" height="24" rx="5" fill="#0F172A" stroke="#334155" />
+  <text x="539" y="47" class="subtitle-text" text-anchor="middle">public</text>
+
+  <!-- ==================== RELATIONSHIP CONNECTORS (drawn behind cards) ==================== -->
+
+  <!-- farms.name (x=430..720, y=458) relationships -->
+  <!-- 1:1 farms.name -> farm_settings.farm (x=820, y=158) -->
+  <path class="rel-farm" d="M 720 458 L 762 458 L 762 158 L 820 158" />
+  <text x="728" y="452" class="card-lbl">1</text>
+  <text x="804" y="152" class="card-lbl">1</text>
+
+  <!-- 1:N farms.name -> users.farm (x=340, y=236) -->
+  <path class="rel-farm" d="M 430 458 L 382 458 L 382 236 L 340 236" />
+  <text x="415" y="452" class="card-lbl">1</text>
+  <text x="346" y="230" class="card-lbl">N</text>
+
+  <!-- 1:N farms.name -> coordinator_farms.farm (x=430, y=184) -->
+  <path class="rel-farm" d="M 430 468 L 400 468 L 400 184 L 430 184" />
+  <text x="414" y="178" class="card-lbl">N</text>
+
+  <!-- 1:N farms.name -> workers.farm (x=340, y=694) -->
+  <path class="rel-farm" d="M 430 478 L 382 478 L 382 694 L 340 694" />
+  <text x="346" y="688" class="card-lbl">N</text>
+
+  <!-- 1:N farms.name -> labors.farm (x=430, y=864) -->
+  <path class="rel-farm" d="M 575 612 L 575 660" />
+  <text x="582" y="630" class="card-lbl">1</text>
+  <text x="582" y="654" class="card-lbl">N</text>
+
+  <!-- 1:N farms.name -> payroll_periods.farm (x=820, y=394) -->
+  <path class="rel-farm" d="M 720 468 L 782 468 L 782 394 L 820 394" />
+  <text x="804" y="388" class="card-lbl">N</text>
+
+  <!-- 1:N farms.name -> reports.farm (x=1220, y=210) -->
+  <path class="rel-farm" d="M 720 448 L 744 448 L 744 290 L 1164 290 L 1164 210 L 1220 210" />
+  <text x="1204" y="204" class="card-lbl">N</text>
+
+  <!-- users.id (x=340, y=158) relationships -->
+  <!-- 1:N users.id -> coordinator_farms.user_id (x=430, y=158) -->
+  <path class="rel-user" d="M 340 158 L 430 158" />
+  <text x="348" y="152" class="card-lbl">1</text>
+  <text x="414" y="152" class="card-lbl">N</text>
+
+  <!-- 1:N users.id -> sessions.user_id (x=40, y=504) via left corridor -->
+  <path class="rel-user" d="M 40 158 L 18 158 L 18 504 L 40 504" />
+  <text x="24" y="152" class="card-lbl">1</text>
+  <text x="24" y="498" class="card-lbl">N</text>
+
+  <!-- 1:N users.id -> coordinator_workers.user_id (x=430, y=298) -->
+  <path class="rel-user" d="M 340 168 L 364 168 L 364 298 L 430 298" />
+  <text x="414" y="292" class="card-lbl">N</text>
+
+  <!-- 1:N users.id -> reports.user_id (x=1220, y=184) via top corridor -->
+  <path class="rel-user" d="M 340 148 L 360 148 L 360 88 L 1184 88 L 1184 184 L 1220 184" />
+  <text x="1204" y="178" class="card-lbl">N</text>
+
+  <!-- 1:N users.id -> reports.payroll_reviewed_by (x=1220, y=444) via top corridor -->
+  <path class="rel-user" d="M 1184 184 L 1184 444 L 1220 444" />
+  <text x="1204" y="438" class="card-lbl">N</text>
+
+  <!-- 1:N users.id -> payroll_periods.created_by (x=1120, y=524) via right corridor -->
+  <path class="rel-user" d="M 1184 444 L 1184 524 L 1120 524" />
+  <text x="1126" y="518" class="card-lbl">N</text>
+
+  <!-- workers.id (x=340, y=668) -> coordinator_workers.worker_id (x=430, y=324) -->
+  <path class="rel-work" d="M 340 668 L 364 668 L 364 324 L 430 324" />
+  <text x="346" y="662" class="card-lbl">1</text>
+  <text x="414" y="318" class="card-lbl">N</text>
+
+  <!-- reports.id (x=1530, y=158) -> report_details.report_id (x=1600, y=184) -->
+  <path class="rel-rep" d="M 1530 158 L 1565 158 L 1565 184 L 1600 184" />
+  <text x="1538" y="152" class="card-lbl">1</text>
+  <text x="1584" y="178" class="card-lbl">N</text>
+
+  <!-- ==================== COLUMN 1: users, sessions, workers, legend ==================== -->
+
+  <!-- TABLE: users (x=40, y=110, w=300, h=280) -->
+  <g transform="translate(40,110)">
+    <rect class="card" width="300" height="280" />
+    <path class="hdr-user" d="M 0 8 Q 0 0 8 0 L 292 0 Q 300 0 300 8 L 300 34 L 0 34 Z" />
+    <text x="14" y="22" class="tbl-name">users</text>
+    <!-- rows -->
+    <rect class="pk-bg" x="12" y="42" width="24" height="15" /><text x="24" y="53" class="badge-txt">PK</text>
+    <text x="44" y="54" class="col-name">id</text><text x="286" y="54" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="63" x2="288" y2="63" />
+
+    <rect class="uk-bg" x="12" y="68" width="24" height="15" /><text x="24" y="79" class="badge-txt">UK</text>
+    <text x="44" y="80" class="col-name">username</text><text x="286" y="80" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="89" x2="288" y2="89" />
+
+    <text x="44" y="106" class="col-name">name</text><text x="286" y="106" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="115" x2="288" y2="115" />
+
+    <rect class="fk-bg" x="12" y="120" width="24" height="15" /><text x="24" y="131" class="badge-txt">FK</text>
+    <text x="44" y="132" class="col-name">farm</text><text x="286" y="132" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="141" x2="288" y2="141" />
+
+    <text x="44" y="158" class="col-name">role</text><text x="286" y="158" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="167" x2="288" y2="167" />
+
+    <text x="44" y="184" class="col-name">coordinator_type</text><text x="286" y="184" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="193" x2="288" y2="193" />
+
+    <text x="44" y="210" class="col-name">password_salt</text><text x="286" y="210" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="219" x2="288" y2="219" />
+
+    <text x="44" y="236" class="col-name">password_hash</text><text x="286" y="236" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="245" x2="288" y2="245" />
+
+    <text x="44" y="262" class="col-name">created_at</text><text x="286" y="262" class="col-type">text</text>
+  </g>
+
+  <!-- TABLE: sessions (x=40, y=430, w=300, h=150) -->
+  <g transform="translate(40,430)">
+    <rect class="card" width="300" height="150" />
+    <path class="hdr-user" d="M 0 8 Q 0 0 8 0 L 292 0 Q 300 0 300 8 L 300 34 L 0 34 Z" />
+    <text x="14" y="22" class="tbl-name">sessions</text>
+
+    <rect class="pk-bg" x="12" y="42" width="24" height="15" /><text x="24" y="53" class="badge-txt">PK</text>
+    <text x="44" y="54" class="col-name">token_hash</text><text x="286" y="54" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="63" x2="288" y2="63" />
+
+    <rect class="fk-bg" x="12" y="68" width="24" height="15" /><text x="24" y="79" class="badge-txt">FK</text>
+    <text x="44" y="80" class="col-name">user_id</text><text x="286" y="80" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="89" x2="288" y2="89" />
+
+    <text x="44" y="106" class="col-name">expires_at</text><text x="286" y="106" class="col-type">bigint</text>
+    <line class="row-sep" x1="12" y1="115" x2="288" y2="115" />
+
+    <text x="44" y="132" class="col-name">created_at</text><text x="286" y="132" class="col-type">text</text>
+  </g>
+
+  <!-- TABLE: workers (x=40, y=620, w=300, h=176) -->
+  <g transform="translate(40,620)">
+    <rect class="card" width="300" height="176" />
+    <path class="hdr-cat" d="M 0 8 Q 0 0 8 0 L 292 0 Q 300 0 300 8 L 300 34 L 0 34 Z" />
+    <text x="14" y="22" class="tbl-name">workers</text>
+
+    <rect class="pk-bg" x="12" y="42" width="24" height="15" /><text x="24" y="53" class="badge-txt">PK</text>
+    <text x="44" y="54" class="col-name">id</text><text x="286" y="54" class="col-type">bigint</text>
+    <line class="row-sep" x1="12" y1="63" x2="288" y2="63" />
+
+    <rect class="fk-bg" x="12" y="68" width="24" height="15" /><text x="24" y="79" class="badge-txt">FK</text>
+    <text x="44" y="80" class="col-name">farm</text><text x="286" y="80" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="89" x2="288" y2="89" />
+
+    <rect class="uk-bg" x="12" y="94" width="24" height="15" /><text x="24" y="105" class="badge-txt">UK</text>
+    <text x="44" y="106" class="col-name">code</text><text x="286" y="106" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="115" x2="288" y2="115" />
+
+    <text x="44" y="132" class="col-name">name</text><text x="286" y="132" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="141" x2="288" y2="141" />
+
+    <text x="44" y="158" class="col-name">created_at</text><text x="286" y="158" class="col-type">text</text>
+  </g>
+
+  <!-- LEGEND (x=40, y=840, w=300, h=178) -->
+  <g transform="translate(40,840)">
+    <rect class="card" width="300" height="178" />
+    <text x="16" y="28" class="tbl-name" fill="#CBD5E1">Leyenda</text>
+    <line class="row-sep" x1="14" y1="38" x2="286" y2="38" />
+
+    <rect class="pk-bg" x="16" y="50" width="24" height="15" /><text x="28" y="61" class="badge-txt">PK</text>
+    <text x="50" y="62" class="subtitle-text">Clave Primaria (Primary Key)</text>
+
+    <rect class="fk-bg" x="16" y="76" width="24" height="15" /><text x="28" y="87" class="badge-txt">FK</text>
+    <text x="50" y="88" class="subtitle-text">Clave Foránea (Foreign Key)</text>
+
+    <rect class="uk-bg" x="16" y="102" width="24" height="15" /><text x="28" y="113" class="badge-txt">UK</text>
+    <text x="50" y="114" class="subtitle-text">Índice / Restricción Única</text>
+
+    <line x1="16" y1="138" x2="42" y2="138" class="rel-farm" />
+    <text x="50" y="142" class="subtitle-text">Relación hacia farms (ON UPDATE CASCADE)</text>
+
+    <line x1="16" y1="162" x2="42" y2="162" class="rel-user" />
+    <text x="50" y="166" class="subtitle-text">Relación hacia users · 1:1 / 1:N</text>
+  </g>
+
+  <!-- ==================== COLUMN 2: coordinator_farms, coordinator_workers, farms, labors ==================== -->
+
+  <!-- TABLE: coordinator_farms (x=430, y=110, w=290, h=98) -->
+  <g transform="translate(430,110)">
+    <rect class="card" width="290" height="98" />
+    <path class="hdr-user" d="M 0 8 Q 0 0 8 0 L 282 0 Q 290 0 290 8 L 290 34 L 0 34 Z" />
+    <text x="14" y="22" class="tbl-name">coordinator_farms</text>
+
+    <rect class="pk-bg" x="12" y="42" width="24" height="15" /><text x="24" y="53" class="badge-txt">PK</text>
+    <rect class="fk-bg" x="40" y="42" width="24" height="15" /><text x="52" y="53" class="badge-txt">FK</text>
+    <text x="72" y="54" class="col-name">user_id</text><text x="276" y="54" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="63" x2="278" y2="63" />
+
+    <rect class="pk-bg" x="12" y="68" width="24" height="15" /><text x="24" y="79" class="badge-txt">PK</text>
+    <rect class="fk-bg" x="40" y="68" width="24" height="15" /><text x="52" y="79" class="badge-txt">FK</text>
+    <text x="72" y="80" class="col-name">farm</text><text x="276" y="80" class="col-type">text</text>
+  </g>
+
+  <!-- TABLE: coordinator_workers (x=430, y=250, w=290, h=98) -->
+  <g transform="translate(430,250)">
+    <rect class="card" width="290" height="98" />
+    <path class="hdr-user" d="M 0 8 Q 0 0 8 0 L 282 0 Q 290 0 290 8 L 290 34 L 0 34 Z" />
+    <text x="14" y="22" class="tbl-name">coordinator_workers</text>
+
+    <rect class="pk-bg" x="12" y="42" width="24" height="15" /><text x="24" y="53" class="badge-txt">PK</text>
+    <rect class="fk-bg" x="40" y="42" width="24" height="15" /><text x="52" y="53" class="badge-txt">FK</text>
+    <text x="72" y="54" class="col-name">user_id</text><text x="276" y="54" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="63" x2="278" y2="63" />
+
+    <rect class="pk-bg" x="12" y="68" width="24" height="15" /><text x="24" y="79" class="badge-txt">PK</text>
+    <rect class="fk-bg" x="40" y="68" width="24" height="15" /><text x="52" y="79" class="badge-txt">FK</text>
+    <text x="72" y="80" class="col-name">worker_id</text><text x="276" y="80" class="col-type">bigint</text>
+  </g>
+
+  <!-- TABLE: farms (x=430, y=410, w=290, h=202) -->
+  <g transform="translate(430,410)">
+    <rect class="card" width="290" height="202" />
+    <path class="hdr-farm" d="M 0 8 Q 0 0 8 0 L 282 0 Q 290 0 290 8 L 290 34 L 0 34 Z" />
+    <text x="14" y="22" class="tbl-name">farms</text>
+
+    <rect class="pk-bg" x="12" y="42" width="24" height="15" /><text x="24" y="53" class="badge-txt">PK</text>
+    <text x="44" y="54" class="col-name">name</text><text x="276" y="54" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="63" x2="278" y2="63" />
+
+    <text x="44" y="80" class="col-name">company</text><text x="276" y="80" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="89" x2="278" y2="89" />
+
+    <text x="44" y="106" class="col-name">external_code</text><text x="276" y="106" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="115" x2="278" y2="115" />
+
+    <text x="44" y="132" class="col-name">document_code</text><text x="276" y="132" class="col-type">integer</text>
+    <line class="row-sep" x1="12" y1="141" x2="278" y2="141" />
+
+    <text x="44" y="158" class="col-name">is_active</text><text x="276" y="158" class="col-type">boolean</text>
+    <line class="row-sep" x1="12" y1="167" x2="278" y2="167" />
+
+    <text x="44" y="184" class="col-name">created_at</text><text x="276" y="184" class="col-type">text</text>
+  </g>
+
+  <!-- TABLE: labors (x=430, y=660, w=290, h=358) -->
+  <g transform="translate(430,660)">
+    <rect class="card" width="290" height="358" />
+    <path class="hdr-cat" d="M 0 8 Q 0 0 8 0 L 282 0 Q 290 0 290 8 L 290 34 L 0 34 Z" />
+    <text x="14" y="22" class="tbl-name">labors</text>
+
+    <rect class="pk-bg" x="12" y="42" width="24" height="15" /><text x="24" y="53" class="badge-txt">PK</text>
+    <text x="44" y="54" class="col-name">id</text><text x="276" y="54" class="col-type">bigint</text>
+    <line class="row-sep" x1="12" y1="63" x2="278" y2="63" />
+
+    <rect class="uk-bg" x="12" y="68" width="24" height="15" /><text x="24" y="79" class="badge-txt">UK</text>
+    <text x="44" y="80" class="col-name">code</text><text x="276" y="80" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="89" x2="278" y2="89" />
+
+    <text x="44" y="106" class="col-name">name</text><text x="276" y="106" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="115" x2="278" y2="115" />
+
+    <text x="44" y="132" class="col-name">unit</text><text x="276" y="132" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="141" x2="278" y2="141" />
+
+    <text x="44" y="158" class="col-name">process</text><text x="276" y="158" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="167" x2="278" y2="167" />
+
+    <text x="44" y="184" class="col-name">coordinator_type</text><text x="276" y="184" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="193" x2="278" y2="193" />
+
+    <rect class="fk-bg" x="12" y="198" width="24" height="15" /><text x="24" y="209" class="badge-txt">FK</text>
+    <text x="44" y="210" class="col-name">farm</text><text x="276" y="210" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="219" x2="278" y2="219" />
+
+    <text x="44" y="236" class="col-name">is_active</text><text x="276" y="236" class="col-type">boolean</text>
+    <line class="row-sep" x1="12" y1="245" x2="278" y2="245" />
+
+    <text x="44" y="262" class="col-name">external_code</text><text x="276" y="262" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="271" x2="278" y2="271" />
+
+    <text x="44" y="288" class="col-name">unit_value</text><text x="276" y="288" class="col-type">numeric(12,4)</text>
+    <line class="row-sep" x1="12" y1="297" x2="278" y2="297" />
+
+    <text x="44" y="314" class="col-name">surcharge_pct</text><text x="276" y="314" class="col-type">numeric(12,4)</text>
+    <line class="row-sep" x1="12" y1="323" x2="278" y2="323" />
+
+    <text x="44" y="340" class="col-name">created_at</text><text x="276" y="340" class="col-type">text</text>
+  </g>
+
+  <!-- ==================== COLUMN 3: farm_settings, payroll_periods, app_metadata ==================== -->
+
+  <!-- TABLE: farm_settings (x=820, y=110, w=300, h=150) -->
+  <g transform="translate(820,110)">
+    <rect class="card" width="300" height="150" />
+    <path class="hdr-farm" d="M 0 8 Q 0 0 8 0 L 292 0 Q 300 0 300 8 L 300 34 L 0 34 Z" />
+    <text x="14" y="22" class="tbl-name">farm_settings</text>
+
+    <rect class="pk-bg" x="12" y="42" width="24" height="15" /><text x="24" y="53" class="badge-txt">PK</text>
+    <rect class="fk-bg" x="40" y="42" width="24" height="15" /><text x="52" y="53" class="badge-txt">FK</text>
+    <text x="72" y="54" class="col-name">farm</text><text x="286" y="54" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="63" x2="288" y2="63" />
+
+    <text x="44" y="80" class="col-name">external_code</text><text x="286" y="80" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="89" x2="288" y2="89" />
+
+    <text x="44" y="106" class="col-name">document_code</text><text x="286" y="106" class="col-type">integer</text>
+    <line class="row-sep" x1="12" y1="115" x2="288" y2="115" />
+
+    <text x="44" y="132" class="col-name">updated_at</text><text x="286" y="132" class="col-type">text</text>
+  </g>
+
+  <!-- TABLE: payroll_periods (x=820, y=320, w=300, h=280) -->
+  <g transform="translate(820,320)">
+    <rect class="card" width="300" height="280" />
+    <path class="hdr-ops" d="M 0 8 Q 0 0 8 0 L 292 0 Q 300 0 300 8 L 300 34 L 0 34 Z" />
+    <text x="14" y="22" class="tbl-name">payroll_periods</text>
+
+    <rect class="pk-bg" x="12" y="42" width="24" height="15" /><text x="24" y="53" class="badge-txt">PK</text>
+    <text x="44" y="54" class="col-name">id</text><text x="286" y="54" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="63" x2="288" y2="63" />
+
+    <rect class="fk-bg" x="12" y="68" width="24" height="15" /><text x="24" y="79" class="badge-txt">FK</text>
+    <text x="44" y="80" class="col-name">farm</text><text x="286" y="80" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="89" x2="288" y2="89" />
+
+    <rect class="uk-bg" x="12" y="94" width="24" height="15" /><text x="24" y="105" class="badge-txt">UK</text>
+    <text x="44" y="106" class="col-name">period_code</text><text x="286" y="106" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="115" x2="288" y2="115" />
+
+    <text x="44" y="132" class="col-name">start_date</text><text x="286" y="132" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="141" x2="288" y2="141" />
+
+    <text x="44" y="158" class="col-name">end_date</text><text x="286" y="158" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="167" x2="288" y2="167" />
+
+    <text x="44" y="184" class="col-name">status</text><text x="286" y="184" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="193" x2="288" y2="193" />
+
+    <rect class="fk-bg" x="12" y="198" width="24" height="15" /><text x="24" y="209" class="badge-txt">FK</text>
+    <text x="44" y="210" class="col-name">created_by</text><text x="286" y="210" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="219" x2="288" y2="219" />
+
+    <text x="44" y="236" class="col-name">created_at</text><text x="286" y="236" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="245" x2="288" y2="245" />
+
+    <text x="44" y="262" class="col-name">closed_at</text><text x="286" y="262" class="col-type">text</text>
+  </g>
+
+  <!-- TABLE: app_metadata (x=820, y=660, w=300, h=98) -->
+  <g transform="translate(820,660)">
+    <rect class="card" width="300" height="98" />
+    <path class="hdr-sys" d="M 0 8 Q 0 0 8 0 L 292 0 Q 300 0 300 8 L 300 34 L 0 34 Z" />
+    <text x="14" y="22" class="tbl-name">app_metadata</text>
+
+    <rect class="pk-bg" x="12" y="42" width="24" height="15" /><text x="24" y="53" class="badge-txt">PK</text>
+    <text x="44" y="54" class="col-name">key</text><text x="286" y="54" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="63" x2="288" y2="63" />
+
+    <text x="44" y="80" class="col-name">value</text><text x="286" y="80" class="col-type">text</text>
+  </g>
+
+  <!-- ==================== COLUMN 4: reports ==================== -->
+
+  <!-- TABLE: reports (x=1220, y=110, w=310, h=410) -->
+  <g transform="translate(1220,110)">
+    <rect class="card" width="310" height="410" />
+    <path class="hdr-ops" d="M 0 8 Q 0 0 8 0 L 302 0 Q 310 0 310 8 L 310 34 L 0 34 Z" />
+    <text x="14" y="22" class="tbl-name">reports</text>
+
+    <rect class="pk-bg" x="12" y="42" width="24" height="15" /><text x="24" y="53" class="badge-txt">PK</text>
+    <text x="44" y="54" class="col-name">id</text><text x="296" y="54" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="63" x2="298" y2="63" />
+
+    <rect class="fk-bg" x="12" y="68" width="24" height="15" /><text x="24" y="79" class="badge-txt">FK</text>
+    <text x="44" y="80" class="col-name">user_id</text><text x="296" y="80" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="89" x2="298" y2="89" />
+
+    <rect class="fk-bg" x="12" y="94" width="24" height="15" /><text x="24" y="105" class="badge-txt">FK</text>
+    <text x="44" y="106" class="col-name">farm</text><text x="296" y="106" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="115" x2="298" y2="115" />
+
+    <text x="44" y="132" class="col-name">coordinator_name</text><text x="296" y="132" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="141" x2="298" y2="141" />
+
+    <text x="44" y="158" class="col-name">coordinator_type</text><text x="296" y="158" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="167" x2="298" y2="167" />
+
+    <text x="44" y="184" class="col-name">date</text><text x="296" y="184" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="193" x2="298" y2="193" />
+
+    <text x="44" y="210" class="col-name">company</text><text x="296" y="210" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="219" x2="298" y2="219" />
+
+    <text x="44" y="236" class="col-name">section</text><text x="296" y="236" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="245" x2="298" y2="245" />
+
+    <text x="44" y="262" class="col-name">status</text><text x="296" y="262" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="271" x2="298" y2="271" />
+
+    <text x="44" y="288" class="col-name">period_code</text><text x="296" y="288" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="297" x2="298" y2="297" />
+
+    <text x="44" y="314" class="col-name">payroll_status</text><text x="296" y="314" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="323" x2="298" y2="323" />
+
+    <rect class="fk-bg" x="12" y="328" width="24" height="15" /><text x="24" y="339" class="badge-txt">FK</text>
+    <text x="44" y="340" class="col-name">payroll_reviewed_by</text><text x="296" y="340" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="349" x2="298" y2="349" />
+
+    <text x="44" y="366" class="col-name">payroll_reviewed_at</text><text x="296" y="366" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="375" x2="298" y2="375" />
+
+    <text x="44" y="392" class="col-name">updated_at</text><text x="296" y="392" class="col-type">text</text>
+  </g>
+
+  <!-- ==================== COLUMN 5: report_details ==================== -->
+
+  <!-- TABLE: report_details (x=1600, y=110, w=290, h=462) -->
+  <g transform="translate(1600,110)">
+    <rect class="card" width="290" height="462" />
+    <path class="hdr-ops" d="M 0 8 Q 0 0 8 0 L 282 0 Q 290 0 290 8 L 290 34 L 0 34 Z" />
+    <text x="14" y="22" class="tbl-name">report_details</text>
+
+    <rect class="pk-bg" x="12" y="42" width="24" height="15" /><text x="24" y="53" class="badge-txt">PK</text>
+    <text x="44" y="54" class="col-name">id</text><text x="276" y="54" class="col-type">bigint</text>
+    <line class="row-sep" x1="12" y1="63" x2="278" y2="63" />
+
+    <rect class="fk-bg" x="12" y="68" width="24" height="15" /><text x="24" y="79" class="badge-txt">FK</text>
+    <text x="44" y="80" class="col-name">report_id</text><text x="276" y="80" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="89" x2="278" y2="89" />
+
+    <text x="44" y="106" class="col-name">position</text><text x="276" y="106" class="col-type">integer</text>
+    <line class="row-sep" x1="12" y1="115" x2="278" y2="115" />
+
+    <text x="44" y="132" class="col-name">worker_code</text><text x="276" y="132" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="141" x2="278" y2="141" />
+
+    <text x="44" y="158" class="col-name">worker_name</text><text x="276" y="158" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="167" x2="278" y2="167" />
+
+    <text x="44" y="184" class="col-name">labor_id</text><text x="276" y="184" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="193" x2="278" y2="193" />
+
+    <text x="44" y="210" class="col-name">location</text><text x="276" y="210" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="219" x2="278" y2="219" />
+
+    <text x="44" y="236" class="col-name">quantity</text><text x="276" y="236" class="col-type">float8</text>
+    <line class="row-sep" x1="12" y1="245" x2="278" y2="245" />
+
+    <text x="44" y="262" class="col-name">unit</text><text x="276" y="262" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="271" x2="278" y2="271" />
+
+    <text x="44" y="288" class="col-name">hours</text><text x="276" y="288" class="col-type">float8</text>
+    <line class="row-sep" x1="12" y1="297" x2="278" y2="297" />
+
+    <text x="44" y="314" class="col-name">novelty</text><text x="276" y="314" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="323" x2="278" y2="323" />
+
+    <text x="44" y="340" class="col-name">observation</text><text x="276" y="340" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="349" x2="278" y2="349" />
+
+    <text x="44" y="366" class="col-name">attendance</text><text x="276" y="366" class="col-type">text</text>
+    <line class="row-sep" x1="12" y1="375" x2="278" y2="375" />
+
+    <text x="44" y="392" class="col-name">unit_value</text><text x="276" y="392" class="col-type">numeric(12,4)</text>
+    <line class="row-sep" x1="12" y1="401" x2="278" y2="401" />
+
+    <text x="44" y="418" class="col-name">surcharge_pct</text><text x="276" y="418" class="col-type">numeric(12,4)</text>
+    <line class="row-sep" x1="12" y1="427" x2="278" y2="427" />
+
+    <text x="44" y="444" class="col-name">external_labor_code</text><text x="276" y="444" class="col-type">text</text>
+  </g>
+</svg>

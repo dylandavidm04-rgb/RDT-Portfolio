@@ -1,0 +1,32 @@
+{
+  "name": "rdt-digital",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Aplicación de reportes diarios de trabajo con API y PostgreSQL",
+  "scripts": {
+    "import:workers": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/import-workers.ps1",
+    "sync:labors": "node --env-file-if-exists=.env scripts/sync-labors-catalog.js",
+    "start": "node --env-file-if-exists=.env server.js",
+    "automate:flow": "node --env-file-if-exists=.env scripts/automate-rdt-flow.js",
+    "test": "npm run test:unit && npm run test:api && npm run test:integration",
+    "test:unit": "jest --runInBand tests/unit",
+    "test:api": "node --env-file-if-exists=.env ./node_modules/jest/bin/jest.js --runInBand tests/api",
+    "test:integration": "node --env-file-if-exists=.env --test tests/server.test.js",
+    "test:e2e": "playwright test"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.1",
+    "jest": "^30.2.0",
+    "supertest": "^7.3.1"
+  },
+  "overrides": {
+    "uuid": "11.1.1"
+  }
+}

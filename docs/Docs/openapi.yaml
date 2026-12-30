@@ -1,0 +1,2017 @@
+openapi: 3.0.3
+info:
+  title: RDT Digital API
+  version: 1.0.0
+  description: |
+    API HTTP de RDT Digital (Reportes Diarios de Trabajo y módulo de Nómina) para fincas agrícolas
+    (semilla inicial: Taiwan, Tábano y Venecia; extensible mediante el catálogo dinámico de fincas).
+
+    - Autenticación mediante cookie de sesión `rdt_session` (`HttpOnly`, `SameSite=Strict`, 8 horas; `Secure` en producción, TLS directo o detrás de proxy confiable HTTPS).
+    - Roles soportados: `COORDINATOR`, `ALMACENISTA`, `FARM_ADMIN` y `ADMIN`.
+    - Todas las rutas usan JSON, excepto las descargas de Excel (`.xlsx`).
+    - Toda solicitud con `Sec-Fetch-Site: cross-site` es rechazada (`403`). Las solicitudes mutantes (`POST`, `PUT`, `PATCH`, `DELETE`) exigen cabecera `Origin` o `Referer` del mismo origen (`403`) y `Content-Type: application/json` (`415`).
+    - Cuerpo máximo: 1 MiB (`413` si se excede).
+    - Los errores tienen la forma `{ "error": "mensaje" }`.
+servers:
+  - url: http://127.0.0.1:3000
+    description: Local (HOST/PORT configurables)
+tags:
+  - name: Salud
+  - name: Auth
+  - name: Catálogos
+  - name: Reportes
+  - name: Administración
+  - name: Nómina
+paths:
+  /healthz:
+    get:
+      tags: [Salud]
+      summary: Verificar salud del servidor y PostgreSQL
+      description: No requiere autenticación. Ejecuta `SELECT 1` sobre el pool de PostgreSQL.
+      responses:
+        "200":
+          description: Servidor y base de datos operativos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, example: true }
+        "503":
+          description: Base de datos no disponible
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, example: false }
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Iniciar sesión
+      description: Valida usuario (sin distinguir mayúsculas) y contraseña con límite de intentos en doble nivel (`10` fallos en `15 min` por `IP + usuario` y `40` por `IP` → `429`); crea la sesión y envía la cookie `rdt_session`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string, maxLength: 80 }
+                password: { type: string, maxLength: 128 }
+      responses:
+        "200":
+          description: Sesión creada
+          headers:
+            Set-Cookie:
+              schema: { type: string, example: "rdt_session=<token>; Path=/; HttpOnly; SameSite=Strict; Max-Age=28800" }
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/BadCredentials" }
+        "429":
+          description: Demasiados intentos fallidos de inicio de sesión
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /api/auth/session:
+    get:
+      tags: [Auth]
+      summary: Consultar sesión activa
+      responses:
+        "200":
+          description: Usuario activo o `null`
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    nullable: true
+                    allOf:
+                      - $ref: "#/components/schemas/User"
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Cerrar sesión
+      description: Revoca la sesión y borra la cookie.
+      responses:
+        "200":
+          description: Sesión cerrada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, example: true }
+                  user: { type: string, nullable: true, description: Id del usuario que tenía la sesión }
+
+  /api/farms:
+    get:
+      tags: [Catálogos]
+      summary: Listar fincas activas
+      description: Devuelve el catálogo de fincas activas, su sociedad y códigos configurados para cualquier usuario autenticado.
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: Lista de fincas activas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  farms:
+                    type: array
+                    items: { $ref: "#/components/schemas/FarmRecord" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/workers:
+    get:
+      tags: [Catálogos]
+      summary: Padrón de operativos asignados al coordinador
+      description: Devuelve los trabajadores asignados al coordinador autenticado en la finca solicitada (o en su finca principal si se omite `farm`).
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: farm
+          in: query
+          required: false
+          description: Finca autorizada a consultar; si se omite, se usa la finca principal del usuario.
+          schema: { type: string }
+      responses:
+        "200":
+          description: Padrón de operativos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  workers:
+                    type: array
+                    items: { $ref: "#/components/schemas/Worker" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: Sin permiso para consultar operativos de esa finca o rol no coordinador
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/labors:
+    get:
+      tags: [Catálogos]
+      summary: Catálogo efectivo de labores y unidades
+      description: Devuelve las labores activas en PostgreSQL filtradas según la finca y la sección (`Campo`/`Empacadora`) del usuario.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: farm
+          in: query
+          required: false
+          description: Finca autorizada (para coordinadores multifinca).
+          schema: { type: string }
+      responses:
+        "200":
+          description: Catálogo de labores
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  labors:
+                    type: array
+                    items: { $ref: "#/components/schemas/Labor" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/reports:
+    get:
+      tags: [Reportes]
+      summary: Listar reportes propios (paginado)
+      description: En la primera página (`offset=0`) devuelve siempre todos los `BORRADOR` y `EN_JORNADA` más el historial `ENVIADO` paginado.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200, default: 60 }
+        - name: offset
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200":
+          description: Reportes con sus tareas y bandera de paginación
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  reports:
+                    type: array
+                    items: { $ref: "#/components/schemas/Report" }
+                  hasMore: { type: boolean }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [Reportes]
+      summary: Crear o actualizar un reporte
+      description: |
+        Hace upsert por `id`. El estado enviado debe coincidir con el actual: un reporte nuevo
+        solo puede crearse como `BORRADOR`, y los cambios de estado se hacen con `pass-list` y `send`.
+        En `EN_JORNADA` valida concurrencia optimista mediante `expectedUpdatedAt` (`409` en conflicto).
+        Los reportes `ENVIADO` no se modifican desde este endpoint.
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReportInput" }
+      responses:
+        "200":
+          description: Reporte guardado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  report: { $ref: "#/components/schemas/Report" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: La finca del reporte no corresponde al coordinador
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: El reporte existe pero pertenece a otro usuario
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Reporte ya enviado, cambio de estado no permitido, conflicto de concurrencia o RDT duplicado para finca, fecha y sección
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413":
+          description: Cuerpo demasiado grande
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/reports/{id}:
+    delete:
+      tags: [Reportes]
+      summary: Eliminar un borrador propio
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+      responses:
+        "200":
+          description: Eliminado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, example: true }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404":
+          description: No existe el borrador
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Solo los borradores se pueden eliminar
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/reports/{id}/pass-list:
+    post:
+      tags: [Reportes]
+      summary: Iniciar la jornada (BORRADOR → EN_JORNADA)
+      description: Requiere al menos una tarea y ninguna asistencia `PENDIENTE`. Expande tareas multilote (máx. 500 filas) y reinicia `quantity = 0` y `hours = null`.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+      responses:
+        "200":
+          description: Jornada iniciada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  report: { $ref: "#/components/schemas/Report" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404":
+          description: Reporte no encontrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: El reporte no está en estado BORRADOR
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/reports/{id}/send:
+    post:
+      tags: [Reportes]
+      summary: Cerrar y enviar a nómina (EN_JORNADA → ENVIADO)
+      description: |
+        Serializa por finca (`pg_advisory_xact_lock`), verifica que la fecha no pertenezca a un período de nómina `CERRADO` (`409`),
+        y requiere tareas, ninguna asistencia `PENDIENTE` y horas (`> 0` y `<= 9` —o `<= 7` los miércoles— acumuladas por trabajador)
+        en toda tarea `PRESENTE`. Tras el envío queda bloqueado para el coordinador.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+      responses:
+        "200":
+          description: Reporte enviado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  report: { $ref: "#/components/schemas/Report" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404":
+          description: Reporte no encontrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: El reporte no está en estado EN_JORNADA o su fecha pertenece a un período de nómina cerrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/reports/{id}/export:
+    get:
+      tags: [Reportes]
+      summary: Descargar el reporte en Excel
+      description: Archivo `RDT_<Finca>_<AAAAMMDD>.xlsx` con el libro corporativo de 10 hojas (`RDT`, `Lista_Trabaja`, `Lista_Labores`, `Fincas`, `Archivo`, `Usuarios`, `BD`, `Analisis`, `Control Horas -- Areas`, `Detalle Labor`, hasta 9 lotes por tarea).
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+      responses:
+        "200":
+          description: Libro de Excel
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404":
+          description: Reporte no encontrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/admin/dashboard:
+    get:
+      tags: [Administración]
+      summary: Métricas, series para gráficos y últimos reportes
+      description: Disponible para `ADMIN` (global o filtrado por `farm`) y `FARM_ADMIN` (restringido a su finca).
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: farm
+          in: query
+          required: false
+          schema: { type: string }
+        - name: status
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/Status" }
+        - name: section
+          in: query
+          required: false
+          schema: { type: string, enum: [Campo, Empacadora] }
+        - name: days
+          in: query
+          required: false
+          schema: { type: integer, enum: [7, 14, 30], default: 14 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        "200":
+          description: Datos del dashboard administrativo
+          content:
+            application/json:
+              schema: { type: object }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+
+  /api/admin/reports/{id}:
+    get:
+      tags: [Administración]
+      summary: Consultar detalle de un reporte autorizado
+      description: Disponible para `ADMIN` y `FARM_ADMIN` (solo reportes de su finca).
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+      responses:
+        "200":
+          description: Detalle del reporte
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  report: { $ref: "#/components/schemas/Report" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+        "404":
+          description: Reporte no encontrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/admin/reports/{id}/export:
+    get:
+      tags: [Administración]
+      summary: Exportar un reporte autorizado a Excel
+      description: Disponible para `ADMIN` y `FARM_ADMIN` (solo reportes de su finca).
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+      responses:
+        "200":
+          description: Libro de Excel
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+        "404":
+          description: Reporte no encontrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/admin/reports/{id}/reassign-coordinator:
+    post:
+      tags: [Administración]
+      summary: Reasignar el coordinador responsable de un reporte abierto
+      description: Disponible para `ADMIN` y `FARM_ADMIN` (solo reportes de su finca) en estado `BORRADOR` o `EN_JORNADA`. El coordinador destino debe pertenecer a la misma finca y sección (`Campo`/`Empacadora`); sus operativos faltantes se agregan automáticamente a su cuadrilla.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [coordinatorId]
+              properties:
+                coordinatorId: { type: string }
+      responses:
+        "200":
+          description: Reporte reasignado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  report: { $ref: "#/components/schemas/Report" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+        "404":
+          description: Reporte o coordinador destino no encontrado en la finca
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Reporte ya enviado, sección incompatible o conflicto de unicidad en la fecha
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/admin/farms:
+    get:
+      tags: [Administración]
+      summary: Listar fincas registradas
+      description: Disponible para `ADMIN` y `FARM_ADMIN`.
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: Lista de fincas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  farms:
+                    type: array
+                    items: { $ref: "#/components/schemas/FarmRecord" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+    post:
+      tags: [Administración]
+      summary: Crear una finca dinámica
+      description: Crea una nueva finca en `farms` y sincroniza `farm_settings`. Requiere rol `ADMIN`.
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FarmInput" }
+      responses:
+        "201":
+          description: Finca creada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  farm: { $ref: "#/components/schemas/FarmRecord" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+        "409":
+          description: Ya existe una finca con ese nombre
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/admin/farms/{name}:
+    put:
+      tags: [Administración]
+      summary: Actualizar sociedad o códigos de una finca
+      description: Requiere rol `ADMIN`.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FarmUpdateInput" }
+      responses:
+        "200":
+          description: Finca actualizada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  farm: { $ref: "#/components/schemas/FarmRecord" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+        "404":
+          description: Finca no encontrada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    delete:
+      tags: [Administración]
+      summary: Eliminar una finca sin registros asociados
+      description: Requiere rol `ADMIN`. Rechaza con `409` si tiene usuarios, operativos, reportes o períodos vinculados.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Finca eliminada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, example: true }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+        "404":
+          description: Finca no encontrada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: La finca tiene registros asociados
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/admin/farm-admins:
+    get:
+      tags: [Administración]
+      summary: Listar administrativos de finca (`FARM_ADMIN`)
+      description: Requiere rol `ADMIN`.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: farm
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        "200":
+          description: Lista de administrativos de finca y fincas ocupadas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  farmAdmins:
+                    type: array
+                    items: { $ref: "#/components/schemas/FarmScopedUser" }
+                  occupiedFarms:
+                    type: array
+                    items: { type: object }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+    post:
+      tags: [Administración]
+      summary: Crear un administrativo de finca (1:1 por finca)
+      description: Requiere rol `ADMIN`.
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FarmScopedUserInput" }
+      responses:
+        "201":
+          description: Administrativo creado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  farmAdmin: { $ref: "#/components/schemas/FarmScopedUser" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+        "409":
+          description: Usuario duplicado o finca ya ocupada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/admin/farm-admins/{id}:
+    put:
+      tags: [Administración]
+      summary: Editar un administrativo de finca
+      description: Requiere rol `ADMIN`. Si cambia la contraseña, revoca sus sesiones activas.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FarmScopedUserUpdateInput" }
+      responses:
+        "200":
+          description: Administrativo actualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  farmAdmin: { $ref: "#/components/schemas/FarmScopedUser" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+        "404":
+          description: No encontrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Conflicto de usuario o finca
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    delete:
+      tags: [Administración]
+      summary: Eliminar un administrativo de finca
+      description: Requiere rol `ADMIN`.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Eliminado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, example: true }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+        "404":
+          description: No encontrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/admin/almacenistas:
+    get:
+      tags: [Administración]
+      summary: Listar almacenistas de nómina (`ALMACENISTA`)
+      description: Disponible para `ADMIN` y `FARM_ADMIN` (restringido a su finca).
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: farm
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        "200":
+          description: Lista de almacenistas y fincas ocupadas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  almacenistas:
+                    type: array
+                    items: { $ref: "#/components/schemas/FarmScopedUser" }
+                  occupiedFarms:
+                    type: array
+                    items: { type: object }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+    post:
+      tags: [Administración]
+      summary: Crear un almacenista de nómina (1:1 por finca)
+      description: Disponible para `ADMIN` y `FARM_ADMIN` (solo para su finca).
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FarmScopedUserInput" }
+      responses:
+        "201":
+          description: Almacenista creado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  almacenista: { $ref: "#/components/schemas/FarmScopedUser" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+        "409":
+          description: Usuario duplicado o finca ya tiene almacenista
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/admin/almacenistas/{id}:
+    put:
+      tags: [Administración]
+      summary: Editar un almacenista de nómina
+      description: Disponible para `ADMIN` y `FARM_ADMIN` (solo su finca). Revoca sesiones si cambia la contraseña.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FarmScopedUserUpdateInput" }
+      responses:
+        "200":
+          description: Almacenista actualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  almacenista: { $ref: "#/components/schemas/FarmScopedUser" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+        "404":
+          description: No encontrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Conflicto de usuario o finca
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    delete:
+      tags: [Administración]
+      summary: Eliminar un almacenista de nómina
+      description: Disponible para `ADMIN` y `FARM_ADMIN` (solo su finca).
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Eliminado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, example: true }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+        "404":
+          description: No encontrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/admin/coordinators:
+    get:
+      tags: [Administración]
+      summary: Listar coordinadores y sus asignaciones
+      description: Disponible para `ADMIN` y `FARM_ADMIN` (filtrado por su finca).
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: farm
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        "200":
+          description: Lista de coordinadores
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  coordinators:
+                    type: array
+                    items: { $ref: "#/components/schemas/AdminCoordinator" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+    post:
+      tags: [Administración]
+      summary: Crear un coordinador
+      description: Crea una cuenta `COORDINATOR`, asigna sus fincas autorizadas y vincula los operativos seleccionados en transacción.
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminCoordinatorInput" }
+      responses:
+        "201":
+          description: Coordinador creado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  coordinator: { $ref: "#/components/schemas/AdminCoordinatorCreated" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+        "409":
+          description: El nombre de usuario ya está registrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/admin/coordinators/{id}:
+    put:
+      tags: [Administración]
+      summary: Editar un coordinador
+      description: Disponible para `ADMIN` y `FARM_ADMIN` (bloquea con `409` si un `FARM_ADMIN` intenta editar un coordinador multifinca).
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminCoordinatorInput" }
+      responses:
+        "200":
+          description: Coordinador actualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  coordinator: { $ref: "#/components/schemas/AdminCoordinatorCreated" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+        "404":
+          description: No encontrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Usuario duplicado o coordinador multifinca protegido
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    delete:
+      tags: [Administración]
+      summary: Eliminar un coordinador
+      description: Conserva los reportes históricos (`ON DELETE SET NULL`). Bloquea si el coordinador tiene jornadas activas o es multifinca para un `FARM_ADMIN`.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Eliminado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, example: true }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+        "404":
+          description: No encontrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: No se puede eliminar por jornadas activas o permisos multifinca
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/admin/workers:
+    get:
+      tags: [Administración]
+      summary: Listar operativos
+      description: Disponible para `ADMIN` y `FARM_ADMIN` (filtrado por finca).
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: farm
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        "200":
+          description: Lista de operativos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  workers:
+                    type: array
+                    items: { $ref: "#/components/schemas/AdminWorker" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+    post:
+      tags: [Administración]
+      summary: Registrar un operativo en una finca
+      description: Inserta el operativo en `workers` y lo asigna automáticamente a los coordinadores autorizados en esa finca.
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminWorker" }
+      responses:
+        "201":
+          description: Operativo creado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  worker: { $ref: "#/components/schemas/AdminWorker" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+        "409":
+          description: El código ya existe en la finca
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/admin/workers/{farm}/{code}:
+    put:
+      tags: [Administración]
+      summary: Editar un operativo
+      description: Sincroniza el código/nombre en reportes abiertos (`BORRADOR`/`EN_JORNADA`).
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: farm
+          in: path
+          required: true
+          schema: { type: string }
+        - name: code
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminWorker" }
+      responses:
+        "200":
+          description: Operativo actualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  worker: { $ref: "#/components/schemas/AdminWorker" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+        "404":
+          description: No encontrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Código duplicado o conflicto
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    delete:
+      tags: [Administración]
+      summary: Eliminar un operativo
+      description: Rechaza con `409` si el operativo está programado en un prereparto pendiente (`BORRADOR`) o tiene tareas en una jornada activa (`EN_JORNADA`).
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: farm
+          in: path
+          required: true
+          schema: { type: string }
+        - name: code
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Operativo eliminado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, example: true }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+        "404":
+          description: No encontrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Tiene tareas en una jornada activa
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/admin/labors:
+    get:
+      tags: [Administración]
+      summary: Listar catálogo completo de labores
+      description: Devuelve labores globales y personalizadas por finca.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: farm
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        "200":
+          description: Catálogo de labores
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  labors:
+                    type: array
+                    items: { $ref: "#/components/schemas/Labor" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+    post:
+      tags: [Administración]
+      summary: Crear una labor global o por finca
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminLaborInput" }
+      responses:
+        "201":
+          description: Labor creada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  labor: { $ref: "#/components/schemas/Labor" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+        "409":
+          description: El código de labor ya está registrado en ese ámbito
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/admin/labors/{code}:
+    put:
+      tags: [Administración]
+      summary: Actualizar una labor (global o personalización por finca)
+      description: Bloquea cambios de unidad o sección si la labor está referenciada en un reporte `EN_JORNADA`.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminLaborInput" }
+      responses:
+        "200":
+          description: Labor actualizada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  labor: { $ref: "#/components/schemas/Labor" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+        "404":
+          description: No encontrada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: En uso en jornada activa
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    delete:
+      tags: [Administración]
+      summary: Eliminar u ocultar una labor
+      description: Para labores globales, un `FARM_ADMIN` (o `ADMIN` con `?farm=`) la oculta solo en esa finca (`is_active = FALSE`).
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: { type: string }
+        - name: farm
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        "200":
+          description: Eliminada u ocultada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, example: true }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAdmin" }
+        "404":
+          description: No encontrada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: En uso en jornada activa
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/payroll/reports:
+    get:
+      tags: [Nómina]
+      summary: Listar reportes `ENVIADO` de la finca del almacenista
+      description: Requiere rol `ALMACENISTA`.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: startDate
+          in: query
+          required: false
+          schema: { type: string, format: date }
+        - name: endDate
+          in: query
+          required: false
+          schema: { type: string, format: date }
+        - name: coordinatorType
+          in: query
+          required: false
+          schema: { type: string, enum: [Campo, Empacadora] }
+        - name: payrollStatus
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/PayrollStatus" }
+      responses:
+        "200":
+          description: Reportes enviados de la finca y mapa `daySections` con secciones cerradas por fecha
+          content:
+            application/json:
+              schema: { type: object }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAlmacenista" }
+
+  /api/payroll/reports/export-day:
+    get:
+      tags: [Nómina]
+      summary: Exportar libro Excel corporativo diario combinado (Campo + Empacadora)
+      description: Genera `RDT_<Finca>_<YYYY-MM-DD>.xlsx` con las 10 hojas corporativas unificando todos los reportes `ENVIADO` del día para la finca. Exige que ambas secciones (`Campo` y `Empacadora`) tengan cierre `ENVIADO` en esa fecha.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: date
+          in: query
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: Libro Excel diario combinado de 10 hojas (`RDT`, `Lista_Trabaja`, `Lista_Labores`, `Fincas`, `Archivo`, `Usuarios`, `BD`, `Analisis`, `Control Horas -- Areas`, `Detalle Labor`)
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAlmacenista" }
+        "404":
+          description: No existen reportes enviados en la fecha consultada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Falta el cierre enviado de Campo o de Empacadora para esa fecha
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/payroll/reports/{id}:
+    get:
+      tags: [Nómina]
+      summary: Consultar detalle de un reporte enviado para revisión de nómina
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+      responses:
+        "200":
+          description: Reporte con tarifas efectivas y configuración de finca
+          content:
+            application/json:
+              schema: { type: object }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAlmacenista" }
+        "404":
+          description: Reporte no encontrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    put:
+      tags: [Nómina]
+      summary: Revisar/liquidar un reporte enviado
+      description: Permite ajustar detalles (cantidades, horas —revalidando tope de 9 h / 7 h miércoles—, novedades, código externo de labor, valor unitario, % recargo), asignar `periodCode` y actualizar `payrollStatus`. Rechaza con `409` si el reporte ya está `LIQUIDADO` o cae en un período `CERRADO`.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PayrollReportUpdateInput" }
+      responses:
+        "200":
+          description: Reporte actualizado para nómina
+          content:
+            application/json:
+              schema: { type: object }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAlmacenista" }
+        "404":
+          description: Reporte no encontrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Reporte no enviado, ya liquidado o perteneciente a un período cerrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/payroll/reports/{id}/export:
+    get:
+      tags: [Nómina]
+      summary: Exportar un reporte individual revisado a Excel
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+      responses:
+        "200":
+          description: Libro corporativo de Excel de 10 hojas (`RDT`, `Lista_Trabaja`, `Lista_Labores`, `Fincas`, `Archivo`, `Usuarios`, `BD`, `Analisis`, `Control Horas -- Areas`, `Detalle Labor`)
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAlmacenista" }
+        "404":
+          description: Reporte no encontrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/payroll/catalog:
+    get:
+      tags: [Nómina]
+      summary: Consultar configuración de finca y tarifas/códigos por labor
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: Configuración de finca y catálogo con tarifas
+          content:
+            application/json:
+              schema: { type: object }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAlmacenista" }
+
+  /api/payroll/farm-settings:
+    put:
+      tags: [Nómina]
+      summary: Actualizar código externo y código de documento de la finca
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                externalCode: { type: string, maxLength: 20 }
+                documentCode: { type: integer, minimum: 1, maximum: 999999, default: 19 }
+      responses:
+        "200":
+          description: Configuración actualizada
+          content:
+            application/json:
+              schema: { type: object }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAlmacenista" }
+
+  /api/payroll/labors:
+    post:
+      tags: [Nómina]
+      summary: Crear una labor personalizada para la finca del almacenista
+      description: Crea una labor propia de la finca con su configuración opcional de código externo, valor por unidad y % de recargo.
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, name, unit, process, coordinatorType]
+              properties:
+                code: { type: string }
+                name: { type: string }
+                unit: { type: string }
+                process: { type: string }
+                coordinatorType: { type: string, enum: [Campo, Empacadora] }
+                externalCode: { type: string, maxLength: 30 }
+                unitValue: { type: number, minimum: 0, maximum: 99999999.9999, nullable: true }
+                surchargePct: { type: number, minimum: 0, maximum: 500, nullable: true }
+      responses:
+        "201":
+          description: Labor creada en la finca
+          content:
+            application/json:
+              schema: { type: object }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAlmacenista" }
+        "409":
+          description: El código de labor ya existe en la finca
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/payroll/labors/{code}:
+    put:
+      tags: [Nómina]
+      summary: Configurar código externo, valor por unidad y % de recargo de una labor en la finca
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                externalCode: { type: string, maxLength: 30 }
+                unitValue: { type: number, minimum: 0, maximum: 99999999.9999, nullable: true }
+                surchargePct: { type: number, minimum: 0, maximum: 500, nullable: true }
+      responses:
+        "200":
+          description: Tarifa de labor actualizada
+          content:
+            application/json:
+              schema: { type: object }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAlmacenista" }
+        "404":
+          description: Labor no encontrada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    delete:
+      tags: [Nómina]
+      summary: Eliminar o desactivar una labor del catálogo de la finca
+      description: Elimina una labor propia sin reportes asociados, o la desactiva en la finca si pertenece al catálogo global o tiene reportes históricos. Se bloquea (`409`) si está en uso en una jornada activa (`EN_JORNADA`).
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: { type: string }
+        - name: farm
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        "200":
+          description: Labor eliminada o desactivada en la finca
+          content:
+            application/json:
+              schema: { type: object }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAlmacenista" }
+        "404":
+          description: Labor no encontrada en la finca
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: La labor está en uso en una jornada activa
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/payroll/periods:
+    get:
+      tags: [Nómina]
+      summary: Listar períodos de pago de la finca
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: Lista de períodos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  periods:
+                    type: array
+                    items: { $ref: "#/components/schemas/PayrollPeriod" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAlmacenista" }
+    post:
+      tags: [Nómina]
+      summary: Crear un período de pago
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [periodCode, startDate, endDate]
+              properties:
+                periodCode: { type: string, maxLength: 40 }
+                startDate: { type: string, format: date }
+                endDate: { type: string, format: date }
+      responses:
+        "201":
+          description: Período creado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  period: { $ref: "#/components/schemas/PayrollPeriod" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAlmacenista" }
+        "409":
+          description: Código de período duplicado o rango de fechas solapado con otro período de la finca
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/payroll/periods/{id}:
+    patch:
+      tags: [Nómina]
+      summary: Cerrar o reabrir un período de pago
+      description: Al cambiar `status` a `CERRADO`, valida que todas las tareas presentes tengan tarifa asignada (`409` si falta alguna), congela tarifas/recargos/códigos externos en `report_details` y marca los reportes `ENVIADO` del rango como `LIQUIDADO`. Al cambiar a `ABIERTO`, revierte los reportes `LIQUIDADO` del rango a `REVISADO`.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [ABIERTO, CERRADO] }
+      responses:
+        "200":
+          description: Período actualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  period: { $ref: "#/components/schemas/PayrollPeriod" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAlmacenista" }
+        "404":
+          description: Período no encontrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Existen tareas presentes sin tarifa asignada al intentar cerrar el período
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    delete:
+      tags: [Nómina]
+      summary: Eliminar un período de pago abierto
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Período eliminado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, example: true }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAlmacenista" }
+        "404":
+          description: Período no encontrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: No se puede eliminar un período cerrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/payroll/consolidated:
+    get:
+      tags: [Nómina]
+      summary: Obtener consolidado de nómina por período o rango de fechas
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: periodId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: startDate
+          in: query
+          required: false
+          schema: { type: string, format: date }
+        - name: endDate
+          in: query
+          required: false
+          schema: { type: string, format: date }
+        - name: coordinatorType
+          in: query
+          required: false
+          schema: { type: string, enum: [Campo, Empacadora] }
+      responses:
+        "200":
+          description: Datos consolidados por trabajador, labor y reporte
+          content:
+            application/json:
+              schema: { type: object }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAlmacenista" }
+
+  /api/payroll/consolidated/export:
+    get:
+      tags: [Nómina]
+      summary: Descargar libro Excel consolidado de nómina (streaming)
+      description: Genera mediante streaming `Nomina_<Finca>_<Periodo>.xlsx` con las hojas `RDT Consolidado`, `Nómina Trabajadores` y `Resumen Labores`. El rango máximo permitido es de 93 días (`400` si se excede).
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: periodId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: startDate
+          in: query
+          required: false
+          schema: { type: string, format: date }
+        - name: endDate
+          in: query
+          required: false
+          schema: { type: string, format: date }
+        - name: coordinatorType
+          in: query
+          required: false
+          schema: { type: string, enum: [Campo, Empacadora] }
+      responses:
+        "200":
+          description: Libro de Excel consolidado
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenAlmacenista" }
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: rdt_session
+  parameters:
+    ReportId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[\\w-]{1,80}$" }
+  responses:
+    Unauthorized:
+      description: Sin sesión válida
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: Inicia sesión para continuar. }
+    BadCredentials:
+      description: Usuario o contraseña incorrectos
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: Usuario o contraseña incorrectos. }
+    ValidationError:
+      description: Datos inválidos o regla de negocio incumplida
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: Revisa labor, unidad, cantidad, horas o novedad en la línea 1. }
+    ForbiddenAdmin:
+      description: Se requiere una cuenta Administrador (`ADMIN` o `FARM_ADMIN`)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: Se requiere una cuenta Administrador. }
+    ForbiddenAlmacenista:
+      description: Se requiere una cuenta de Almacenista (`ALMACENISTA`)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: Se requiere una cuenta de Almacenista. }
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+    Status:
+      type: string
+      enum: [BORRADOR, EN_JORNADA, ENVIADO]
+    PayrollStatus:
+      type: string
+      enum: [PENDIENTE, REVISADO, LIQUIDADO]
+    Attendance:
+      type: string
+      enum: [PENDIENTE, PRESENTE, AUSENTE]
+    Novelty:
+      type: string
+      enum: [NINGUNA, AUSENCIA, INCAPACIDAD, PERMISO, TARDE]
+    Unit:
+      type: string
+      enum: [Hora, Jornal, Caja, Mata, Racimo, Bulto, Metro, Hectárea]
+    FarmRecord:
+      type: object
+      properties:
+        name: { type: string, example: Tábano }
+        company: { type: string, example: Agrotes }
+        externalCode: { type: string, example: "008" }
+        documentCode: { type: integer, example: 19 }
+        createdAt: { type: string }
+    FarmInput:
+      type: object
+      required: [name, company]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 60 }
+        company: { type: string, maxLength: 80 }
+        externalCode: { type: string, maxLength: 20 }
+        documentCode: { type: integer, minimum: 1, maximum: 999999, default: 19 }
+    FarmUpdateInput:
+      type: object
+      required: [company]
+      properties:
+        company: { type: string, maxLength: 80 }
+        externalCode: { type: string, maxLength: 20 }
+        documentCode: { type: integer, minimum: 1, maximum: 999999, default: 19 }
+    User:
+      type: object
+      properties:
+        id: { type: string, example: coordinator-tabano }
+        username: { type: string, example: tabano }
+        name: { type: string, example: Coordinador Tábano }
+        farm: { type: string, nullable: true, example: Tábano }
+        role:
+          type: string
+          enum: [COORDINATOR, FARM_ADMIN, ALMACENISTA, ADMIN]
+          example: COORDINATOR
+        coordinatorType:
+          type: string
+          nullable: true
+          enum: [Campo, Empacadora]
+          example: Campo
+        farms:
+          type: array
+          items: { type: string }
+    FarmScopedUser:
+      type: object
+      properties:
+        id: { type: string }
+        username: { type: string }
+        name: { type: string }
+        farm: { type: string }
+        createdAt: { type: string }
+    FarmScopedUserInput:
+      type: object
+      required: [name, username, password, farm]
+      properties:
+        name: { type: string, maxLength: 120 }
+        username: { type: string, pattern: "^[a-z0-9._-]{3,80}$" }
+        password: { type: string, minLength: 12, maxLength: 128 }
+        farm: { type: string }
+    FarmScopedUserUpdateInput:
+      type: object
+      required: [name, username, farm]
+      properties:
+        name: { type: string, maxLength: 120 }
+        username: { type: string, pattern: "^[a-z0-9._-]{3,80}$" }
+        password: { type: string, minLength: 12, maxLength: 128, description: Opcional; solo si se desea cambiar la contraseña }
+        farm: { type: string }
+    Labor:
+      type: object
+      properties:
+        id: { type: string, example: desmache, description: Código único de labor (316 labores base + personalizadas por finca) }
+        name: { type: string, example: Desmache }
+        unit: { $ref: "#/components/schemas/Unit" }
+        process: { type: string, example: Cultivo / campo }
+        coordinatorType: { type: string, nullable: true, enum: [Campo, Empacadora] }
+        farm: { type: string, nullable: true }
+        externalCode: { type: string }
+        unitValue: { type: number, nullable: true }
+        surchargePct: { type: number, nullable: true }
+    AdminWorker:
+      type: object
+      required: [farm, code, name]
+      properties:
+        farm: { type: string }
+        code: { type: string, maxLength: 20 }
+        name: { type: string, maxLength: 120 }
+    AdminWorkerAssignment:
+      type: object
+      required: [farm, code]
+      properties:
+        farm: { type: string }
+        code: { type: string, maxLength: 20 }
+    AdminCoordinator:
+      type: object
+      properties:
+        id: { type: string }
+        username: { type: string }
+        name: { type: string }
+        type:
+          type: string
+          enum: [Campo, Empacadora]
+        farms:
+          type: array
+          items: { type: string }
+        workers:
+          type: array
+          items: { $ref: "#/components/schemas/AdminWorker" }
+    AdminCoordinatorCreated:
+      type: object
+      properties:
+        id: { type: string }
+        username: { type: string }
+        name: { type: string }
+        type:
+          type: string
+          enum: [Campo, Empacadora]
+        farms:
+          type: array
+          items: { type: string }
+        workers:
+          type: array
+          items: { $ref: "#/components/schemas/AdminWorkerAssignment" }
+    AdminCoordinatorInput:
+      type: object
+      required: [name, username, type, farms, workers]
+      properties:
+        name: { type: string, maxLength: 120 }
+        username: { type: string, pattern: "^[a-z0-9._-]{3,80}$" }
+        password: { type: string, minLength: 12, maxLength: 128, description: Obligatoria al crear; opcional al editar }
+        type:
+          type: string
+          enum: [Campo, Empacadora]
+        farms:
+          type: array
+          minItems: 1
+          items: { type: string }
+        workers:
+          type: array
+          maxItems: 1000
+          items: { $ref: "#/components/schemas/AdminWorkerAssignment" }
+    AdminLaborInput:
+      type: object
+      required: [code, name, unit]
+      properties:
+        code: { type: string, pattern: "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$" }
+        name: { type: string, maxLength: 120 }
+        unit: { $ref: "#/components/schemas/Unit" }
+        process: { type: string, maxLength: 80, default: Personalizadas }
+        coordinatorType: { type: string, nullable: true, enum: [Campo, Empacadora] }
+        farm: { type: string, nullable: true }
+    Worker:
+      type: object
+      properties:
+        code: { type: string }
+        name: { type: string }
+    DetailInput:
+      type: object
+      required: [workerCode, workerName, laborId, location, unit, novelty]
+      properties:
+        workerCode: { type: string, maxLength: 20 }
+        workerName: { type: string, maxLength: 120 }
+        laborId: { type: string, description: Identificador de una labor activa para la finca y sección }
+        location:
+          type: string
+          maxLength: 250
+          description: Lotes separados por coma, punto y coma o salto de línea (máx. 9).
+        quantity:
+          description: Número o texto decimal; vacío o null equivale a 0.
+          oneOf: [{ type: number, minimum: 0 }, { type: string }]
+        unit: { $ref: "#/components/schemas/Unit" }
+        hours:
+          nullable: true
+          description: Número o texto decimal ≥ 0; vacío o null equivale a sin registrar (tope diario de 9 h, o 7 h los miércoles, por trabajador).
+          oneOf: [{ type: number, minimum: 0 }, { type: string }]
+        novelty: { $ref: "#/components/schemas/Novelty" }
+        observation: { type: string, maxLength: 200 }
+        attendance:
+          allOf: [{ $ref: "#/components/schemas/Attendance" }]
+          description: Si se omite, es AUSENTE cuando la novedad es de ausencia y PENDIENTE en otro caso.
+    ReportInput:
+      type: object
+      required: [id, date, farm, company, status, details]
+      properties:
+        id: { type: string, pattern: "^[\\w-]{1,80}$" }
+        date: { type: string, format: date, example: "2026-10-30" }
+        farm: { type: string, example: Tábano }
+        company: { type: string, description: Debe corresponder a la sociedad configurada para la finca }
+        section: { type: string, maxLength: 80 }
+        status: { $ref: "#/components/schemas/Status" }
+        expectedUpdatedAt: { type: string, format: date-time, description: Token de concurrencia optimista requerido al guardar en EN_JORNADA }
+        details:
+          type: array
+          maxItems: 500
+          items: { $ref: "#/components/schemas/DetailInput" }
+    Detail:
+      type: object
+      properties:
+        workerCode: { type: string }
+        workerName: { type: string }
+        laborId: { type: string }
+        location: { type: string }
+        quantity: { type: number }
+        unit: { $ref: "#/components/schemas/Unit" }
+        hours: { type: number, nullable: true }
+        novelty: { $ref: "#/components/schemas/Novelty" }
+        observation: { type: string }
+        attendance: { $ref: "#/components/schemas/Attendance" }
+        unitValue: { type: number, nullable: true }
+        surchargePct: { type: number, nullable: true }
+        externalLaborCode: { type: string }
+    Report:
+      type: object
+      properties:
+        id: { type: string }
+        date: { type: string, format: date }
+        farm: { type: string }
+        company: { type: string }
+        section: { type: string }
+        coordinator: { type: string }
+        coordinatorId: { type: string, nullable: true }
+        coordinatorType: { type: string, enum: [Campo, Empacadora] }
+        status: { $ref: "#/components/schemas/Status" }
+        periodCode: { type: string }
+        payrollStatus: { $ref: "#/components/schemas/PayrollStatus" }
+        payrollReviewedBy: { type: string, nullable: true }
+        payrollReviewedAt: { type: string, nullable: true }
+        updatedAt: { type: string, format: date-time }
+        details:
+          type: array
+          items: { $ref: "#/components/schemas/Detail" }
+    PayrollPeriod:
+      type: object
+      properties:
+        id: { type: string }
+        farm: { type: string }
+        periodCode: { type: string }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        status: { type: string, enum: [ABIERTO, CERRADO] }
+        createdBy: { type: string, nullable: true }
+        createdAt: { type: string }
+        closedAt: { type: string, nullable: true }
+    PayrollReportUpdateInput:
+      type: object
+      properties:
+        periodCode: { type: string, maxLength: 30 }
+        payrollStatus: { $ref: "#/components/schemas/PayrollStatus" }
+        details:
+          type: array
+          items:
+            type: object
+            required: [id, quantity]
+            properties:
+              id: { type: integer, description: Identificador de la línea en `report_details` }
+              quantity: { type: number, minimum: 0 }
+              hours: { type: number, minimum: 0, maximum: 9, nullable: true, description: Tope acumulado diario de 9 h (7 h los miércoles) por trabajador }
+              novelty: { $ref: "#/components/schemas/Novelty" }
+              observation: { type: string, maxLength: 250, nullable: true }
+              externalLaborCode: { type: string, maxLength: 30 }
+              unitValue: { type: number, minimum: 0, maximum: 99999999.9999, nullable: true }
+              surchargePct: { type: number, minimum: 0, maximum: 500, nullable: true }
