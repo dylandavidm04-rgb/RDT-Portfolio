@@ -17,24 +17,25 @@ function getDefaultVoiceMessage() {
 let recognition = null;
 let processedFinalIndex = -1;
 
-function notifyComboboxSync(selectEl) {
-  selectEl?.dispatchEvent(new CustomEvent("rdt:sync-combobox"));
+function notifyComboboxSync(selectEl, detail = {}) {
+  selectEl?.dispatchEvent(new CustomEvent("rdt:sync-combobox", { detail }));
 }
 
 export function clearVoiceSelectedWorkers({ preserveInput = false } = {}) {
   state.voiceSelectedWorkers = [];
   const select = document.getElementById("pre-worker");
   select?.querySelector('option[data-voice-multi="true"]')?.remove();
+  if (select && select.value === VOICE_MULTI_VALUE) {
+    select.value = "";
+  }
   const loteInput = document.getElementById("pre-lote");
   if (loteInput) {
     delete loteInput.dataset.perWorkerLots;
   }
-  if (!preserveInput) {
-    notifyComboboxSync(select);
-  }
+  notifyComboboxSync(select, { preserveInput });
 }
 
-export function setVoiceSelectedWorkers(workersList) {
+export function setVoiceSelectedWorkers(workersList, { preserveInput = false } = {}) {
   const valid = Array.isArray(workersList)
     ? workersList.filter((w) => w && typeof w.code === "string" && w.code.trim() && typeof w.name === "string" && w.name.trim())
     : [];
@@ -83,7 +84,9 @@ export function setVoiceSelectedWorkers(workersList) {
     return;
   }
   if (!select) return;
-  if (state.voiceSelectedWorkers.length === 1) {
+  if (state.voiceSelectedWorkers.length === 0) {
+    select.value = "";
+  } else if (state.voiceSelectedWorkers.length === 1) {
     select.value = state.voiceSelectedWorkers[0].code;
   } else if (state.voiceSelectedWorkers.length > 1) {
     const multiOpt = document.createElement("option");
@@ -100,7 +103,7 @@ export function setVoiceSelectedWorkers(workersList) {
     }
     select.value = VOICE_MULTI_VALUE;
   }
-  notifyComboboxSync(select);
+  notifyComboboxSync(select, { preserveInput });
 }
 
 function stopListening() {

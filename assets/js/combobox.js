@@ -16,7 +16,12 @@ export function createSearchableCombobox({
   clearBtn,
   emptyText = "No se encontraron coincidencias.",
   onUserClear = null,
-  onUserSelect = null
+  onUserSelect = null,
+  multi = false,
+  getSelectedValues = null,
+  onCommitMultiValue = null,
+  onCommitTokenList = null,
+  onBackspaceEmpty = null
 }) {
   if (!root || !input || !select || !listbox) {
     return null;
@@ -31,9 +36,15 @@ export function createSearchableCombobox({
 
   const listboxId = listbox.id || `${input.id || "combobox"}-list`;
 
+  function getMultiValues() {
+    if (!multi || typeof getSelectedValues !== "function") return [];
+    const values = getSelectedValues();
+    return Array.isArray(values) ? values : [];
+  }
+
   function updateClearButton() {
     if (!clearBtn) return;
-    const hasContent = Boolean(input.value.trim() || select.value);
+    const hasContent = Boolean(input.value.trim() || select.value || getMultiValues().length > 0);
     clearBtn.classList.toggle("hidden", !hasContent);
   }
 
@@ -81,6 +92,8 @@ export function createSearchableCombobox({
   function renderList() {
     renderedItems = isFiltering ? filterItems(input.value) : items.slice();
     const selectedValue = select.value;
+    const multiValues = getMultiValues();
+    const multiSet = multiValues.length > 0 ? new Set(multiValues) : null;
 
     if (renderedItems.length === 0) {
       activeIndex = -1;
@@ -93,8 +106,9 @@ export function createSearchableCombobox({
     let selectedRenderIndex = -1;
 
     renderedItems.forEach((item, idx) => {
-      const isSelected = Boolean(selectedValue) && item.value === selectedValue;
-      if (isSelected) selectedRenderIndex = idx;
+      const isInMulti = Boolean(multiSet && multiSet.has(item.value));
+      const isSelected = isInMulti || (Boolean(selectedValue) && item.value === selectedValue);
+      if (!multiSet && isSelected) selectedRenderIndex = idx;
 
       const li = document.createElement("li");
       li.id = `${listboxId}-opt-${idx}`;
@@ -104,11 +118,14 @@ export function createSearchableCombobox({
       li.dataset.value = item.value;
       li.dataset.index = String(idx);
 
+      const checkHtml = multi && isInMulti
+        ? '<span class="pre-combobox-option-check" aria-hidden="true">✓</span>'
+        : "";
       const secondaryHtml = item.secondaryText
         ? `<span class="pre-combobox-option-meta">${escapeHtml(item.secondaryText)}</span>`
         : "";
       li.innerHTML = `
-        <span class="pre-combobox-option-main">${escapeHtml(item.primaryText)}</span>
+        <span class="pre-combobox-option-main">${checkHtml}${escapeHtml(item.primaryText)}</span>
         ${secondaryHtml}`;
       fragment.append(li);
     });
@@ -146,22 +163,37 @@ export function createSearchableCombobox({
     input.removeAttribute("aria-activedescendant");
   }
 
-  function syncFromSelect() {
-    const value = select.value;
-    if (!value) {
-      input.value = "";
-    } else {
-      const matched = items.find((item) => item.value === value);
-      if (matched) {
-        input.value = matched.label;
+  function syncFromSelect({ preserveInput = false } = {}) {
+    const multiValues = getMultiValues();
+    if (multi && multiValues.length > 0) {
+      if (!preserveInput) {
+        input.value = "";
+      }
+      isFiltering = Boolean(preserveInput && input.value.trim());
+      updateClearButton();
+      if (isOpen) {
+        renderList();
+      }
+      return;
+    }
+
+    if (!preserveInput) {
+      const value = select.value;
+      if (!value) {
+        input.value = "";
       } else {
-        const selectedOption = select.options[select.selectedIndex];
-        input.value = selectedOption && selectedOption.value === value
-          ? (selectedOption.textContent || "").trim()
-          : "";
+        const matched = items.find((item) => item.value === value);
+        if (matched) {
+          input.value = matched.label;
+        } else {
+          const selectedOption = select.options[select.selectedIndex];
+          input.value = selectedOption && selectedOption.value === value
+            ? (selectedOption.textContent || "").trim()
+            : "";
+        }
       }
     }
-    isFiltering = false;
+    isFiltering = Boolean(preserveInput && input.value.trim());
     updateClearButton();
     if (isOpen) {
       renderList();
@@ -171,6 +203,28 @@ export function createSearchableCombobox({
   function selectValue(value, { closeList = true, dispatch = true } = {}) {
     const matched = items.find((item) => item.value === value);
     if (!matched) return false;
+    if (multi && typeof onCommitMultiValue === "function") {
+      const multiValues = getMultiValues();
+      const hasExistingDifferentSingle = multiValues.length === 0
+        && Boolean(select.value)
+        && select.value !== matched.value;
+      if (multiValues.length > 0 || hasExistingDifferentSingle) {
+        syncingFromSelf = true;
+        try {
+          onCommitMultiValue(matched, {
+            promoteExistingCode: hasExistingDifferentSingle ? select.value : ""
+          });
+          input.value = "";
+          isFiltering = false;
+          updateClearButton();
+          if (closeList) close();
+          else if (isOpen) renderList();
+        } finally {
+          syncingFromSelf = false;
+        }
+        return true;
+      }
+    }
     syncingFromSelf = true;
     try {
       select.value = matched.value;
@@ -259,8 +313,11 @@ export function createSearchableCombobox({
   });
 
   input.addEventListener("input", () => {
-    isFiltering = true;
-    if (select.value) {
+    const multiValues = getMultiValues();
+    const hasDelimiter = multi && /[,;]/.test(input.value);
+    if (multi && multiValues.length > 0) {
+      // En modo multi-chip, escribir el siguiente operario no borra los chips acumulados.
+    } else if (!hasDelimiter && select.value) {
       syncingFromSelf = true;
       try {
         select.value = "";
@@ -271,11 +328,31 @@ export function createSearchableCombobox({
         onUserClear();
       }
     }
+    if (hasDelimiter && typeof onCommitTokenList === "function") {
+      const result = onCommitTokenList(input.value, { isFinal: false });
+      if (result && typeof result.remainingText === "string") {
+        input.value = result.remainingText;
+      }
+      isFiltering = Boolean(input.value.trim());
+      updateClearButton();
+      open({ showAll: !isFiltering });
+      return;
+    }
+    isFiltering = true;
     updateClearButton();
     open({ showAll: false });
   });
 
   input.addEventListener("keydown", (event) => {
+    if (event.key === "Backspace" && multi && !input.value && typeof onBackspaceEmpty === "function") {
+      if (onBackspaceEmpty()) {
+        event.preventDefault();
+        updateClearButton();
+        if (isOpen) renderList();
+      }
+      return;
+    }
+
     if (event.key === "ArrowDown") {
       event.preventDefault();
       if (!isOpen) {
@@ -297,11 +374,44 @@ export function createSearchableCombobox({
     }
 
     if (event.key === "Enter") {
+      if (multi && typeof onCommitTokenList === "function" && /[,;]/.test(input.value)) {
+        event.preventDefault();
+        const result = onCommitTokenList(input.value, { isFinal: true });
+        if (result && typeof result.remainingText === "string") {
+          input.value = result.remainingText;
+        }
+        isFiltering = Boolean(input.value.trim());
+        updateClearButton();
+        if (isOpen) renderList();
+        return;
+      }
       if (isOpen) {
         if (activeIndex >= 0 && renderedItems[activeIndex]) {
           event.preventDefault();
-          selectValue(renderedItems[activeIndex].value, { closeList: true, dispatch: true });
+          const chosen = renderedItems[activeIndex];
+          const stayOpen = multi && (
+            getMultiValues().length > 0
+            || (Boolean(select.value) && select.value !== chosen.value)
+          );
+          selectValue(chosen.value, { closeList: !stayOpen, dispatch: true });
           return;
+        }
+        if (multi && getMultiValues().length > 0) {
+          if (input.value.trim() && typeof onCommitTokenList === "function") {
+            event.preventDefault();
+            const result = onCommitTokenList(input.value, { isFinal: true });
+            if (result && typeof result.remainingText === "string") {
+              input.value = result.remainingText;
+            }
+            isFiltering = Boolean(input.value.trim());
+            updateClearButton();
+            renderList();
+            return;
+          }
+          if (!input.value.trim()) {
+            close();
+            return;
+          }
         }
         if (resolveInputText()) {
           event.preventDefault();
@@ -309,6 +419,15 @@ export function createSearchableCombobox({
           return;
         }
         event.preventDefault();
+        return;
+      }
+      if (multi && getMultiValues().length > 0 && input.value.trim() && typeof onCommitTokenList === "function") {
+        event.preventDefault();
+        const result = onCommitTokenList(input.value, { isFinal: true });
+        if (result && typeof result.remainingText === "string") {
+          input.value = result.remainingText;
+        }
+        updateClearButton();
         return;
       }
       if (!select.value && input.value.trim()) {
@@ -326,7 +445,18 @@ export function createSearchableCombobox({
   });
 
   input.addEventListener("blur", () => {
-    if (!select.value && input.value.trim()) {
+    if (
+      multi
+      && input.value.trim()
+      && typeof onCommitTokenList === "function"
+      && (getMultiValues().length > 0 || /[,;]/.test(input.value))
+    ) {
+      const result = onCommitTokenList(input.value, { isFinal: true });
+      if (result && typeof result.remainingText === "string") {
+        input.value = result.remainingText;
+      }
+      updateClearButton();
+    } else if (!select.value && input.value.trim()) {
       resolveInputText();
     }
     close();
@@ -373,7 +503,11 @@ export function createSearchableCombobox({
     if (!optionEl) return;
     const value = optionEl.dataset.value || "";
     if (value) {
-      selectValue(value, { closeList: true, dispatch: true });
+      const stayOpen = multi && (
+        getMultiValues().length > 0
+        || (Boolean(select.value) && select.value !== value)
+      );
+      selectValue(value, { closeList: !stayOpen, dispatch: true });
     }
   });
 
@@ -395,8 +529,8 @@ export function createSearchableCombobox({
     }
   });
 
-  select.addEventListener("rdt:sync-combobox", () => {
-    syncFromSelect();
+  select.addEventListener("rdt:sync-combobox", (event) => {
+    syncFromSelect(event?.detail || {});
   });
 
   return {
@@ -406,6 +540,15 @@ export function createSearchableCombobox({
     open,
     close,
     clear,
+    refreshList: () => {
+      updateClearButton();
+      if (isOpen) renderList();
+    },
+    setInputValue: (val) => {
+      input.value = String(val ?? "");
+      isFiltering = Boolean(input.value.trim());
+      updateClearButton();
+    },
     destroy: () => document.removeEventListener("pointerdown", handleOutsidePointerDown),
     focus: () => input.focus(),
     hasTypedText: () => Boolean(input.value.trim()),
