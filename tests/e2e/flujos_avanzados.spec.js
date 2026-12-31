@@ -795,4 +795,95 @@ test.describe("flujos avanzados de coordinador, concurrencia, offline, voz e his
       await pool.query("DELETE FROM reports WHERE id = $1", [reportId]);
     }
   });
+
+  test("permite ingresar varios operarios a la vez por coma y chips en Prereparto y valida códigos inexistentes", async ({ page }) => {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const tomorrowStr = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, "0")}-${String(tomorrow.getDate()).padStart(2, "0")}`;
+    await pool.query("DELETE FROM reports WHERE farm = 'Tábano' AND date = $1", [tomorrowStr]);
+
+    try {
+      await loginAs(page, TABANO_CREDS);
+      await page.locator("#home-prereparto").click();
+      await expect(page.locator("#prereparto-panel")).toBeVisible();
+
+      const laborInput = page.locator("#pre-labor-input");
+      const workerInput = page.locator("#pre-worker-input");
+      const chipsContainer = page.locator("#pre-worker-chips");
+      const loteInput = page.locator("#pre-lote");
+
+      await expect(workerInput).toHaveAttribute(
+        "placeholder",
+        "Escribe código o nombre (separa con coma para varios)..."
+      );
+
+      // 1. Seleccionar labor 17 — Desmache
+      await laborInput.fill("17");
+      await laborInput.press("Enter");
+      await expect(page.locator("#pre-labor")).toHaveValue("desmache");
+
+      // 2. Escribir varios códigos separados por coma ("123, 456") + Enter -> ambos pasan a chips
+      await workerInput.fill("123, 456");
+      await expect(chipsContainer.locator(".pre-worker-chip")).toHaveCount(1);
+      await expect(chipsContainer.locator('.pre-worker-chip[data-worker-code="123"]')).toContainText("Trabajador E2E Uno");
+      await expect(workerInput).toHaveValue("456");
+      await workerInput.press("Enter");
+
+      await expect(chipsContainer.locator(".pre-worker-chip")).toHaveCount(2);
+      await expect(chipsContainer.locator('.pre-worker-chip[data-worker-code="456"]')).toContainText("Trabajadora E2E Dos");
+      await expect(chipsContainer.locator(".pre-worker-chips-count")).toHaveText("2 seleccionados");
+      await expect(page.locator("#pre-worker")).toHaveValue("__VOICE_MULTI__");
+      await expect(workerInput).toHaveValue("");
+
+      // 3. Quitar un chip con el botón × y volver a agregarlo desde la lista desplegable
+      await chipsContainer.locator('button[data-remove-worker="456"]').click();
+      await expect(chipsContainer.locator(".pre-worker-chip")).toHaveCount(1);
+      await expect(page.locator("#pre-worker")).toHaveValue("123");
+
+      await page.locator("#pre-worker-toggle").click();
+      await expect(page.locator("#pre-worker-listbox")).toBeVisible();
+      await expect(page.locator('#pre-worker-listbox .pre-combobox-option[data-value="123"]')).toHaveClass(/is-selected/);
+      await page.locator('#pre-worker-listbox .pre-combobox-option[data-value="456"]').click();
+      await expect(chipsContainer.locator(".pre-worker-chip")).toHaveCount(2);
+      await expect(page.locator("#pre-worker")).toHaveValue("__VOICE_MULTI__");
+
+      // 4. Manejo de error cuando un código no existe en el padrón: conserva los chips válidos y deja solo el inválido
+      await workerInput.fill("9999");
+      await loteInput.fill("Lote Multi 04");
+      await page.getByRole("button", { name: /Siguiente/ }).click();
+      await expect(page.locator("#toast")).toContainText('No se encontró el operario "9999" en el padrón.');
+      await expect(chipsContainer.locator(".pre-worker-chip")).toHaveCount(2);
+      await expect(workerInput).toHaveValue("9999");
+      await expect(page.locator("#pre-list .accordion-card")).toHaveCount(0);
+
+      // 5. Limpiar el texto inválido y pulsar Siguiente -> agrega ambos operarios bajo Desmache
+      await workerInput.fill("");
+      await page.getByRole("button", { name: /Siguiente/ }).click();
+
+      await expect(page.locator("#toast")).toContainText("Asignados 2 operativos a Desmache");
+      await expect(chipsContainer).toBeHidden();
+      await expect(chipsContainer.locator(".pre-worker-chip")).toHaveCount(0);
+      await expect(workerInput).toHaveValue("");
+
+      const desmacheCard = page.locator("#pre-list .accordion-card").filter({ hasText: "Desmache" });
+      await expect(desmacheCard).toHaveCount(1);
+      await expect(desmacheCard.locator(".pre-worker-box")).toHaveCount(2);
+      await expect(desmacheCard).toContainText("Trabajador E2E Uno");
+      await expect(desmacheCard).toContainText("Trabajadora E2E Dos");
+      await expect(desmacheCard).toContainText("Lote Multi 04");
+
+      // 6. Guardar el borrador en el servidor
+      const savePromise = page.waitForResponse((res) => (
+        res.url().endsWith("/api/reports") && res.request().method() === "POST" && res.status() === 200
+      ));
+      await page.getByRole("button", { name: /Guardar asignación/ }).click();
+      const saveRes = await savePromise;
+      const savedBody = await saveRes.json();
+      expect(savedBody.report.details).toHaveLength(2);
+      expect(savedBody.report.details.map((d) => d.workerCode)).toEqual(["123", "456"]);
+      await expect(page.locator("#toast")).toContainText("Asignación guardada");
+    } finally {
+      await pool.query("DELETE FROM reports WHERE farm = 'Tábano' AND date = $1", [tomorrowStr]);
+    }
+  });
 });

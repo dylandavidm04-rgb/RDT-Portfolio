@@ -35,10 +35,189 @@ import {
   setVoiceSelectedWorkers
 } from "../voice-controller.js";
 import { createSearchableCombobox, normalizeSearchText } from "../combobox.js";
-import { buildLaborSearchEntry, getCodeVariants } from "../labor-search.js";
+import {
+  buildLaborSearchEntry,
+  getCodeVariants,
+  matchesExactSearchKey,
+  scoreSearchEntry
+} from "../labor-search.js";
 
 let laborCombobox = null;
 let workerCombobox = null;
+let workerSearchItems = [];
+
+function renderWorkerChips() {
+  const chipsEl = document.getElementById("pre-worker-chips");
+  if (!chipsEl) return;
+  const workers = Array.isArray(state.voiceSelectedWorkers) ? state.voiceSelectedWorkers : [];
+  if (workers.length === 0 || canManuallyEnterWorker()) {
+    chipsEl.classList.add("hidden");
+    chipsEl.replaceChildren();
+    return;
+  }
+
+  chipsEl.classList.remove("hidden");
+  const fragment = document.createDocumentFragment();
+  for (const worker of workers) {
+    const chip = document.createElement("span");
+    chip.className = "pre-worker-chip";
+    chip.setAttribute("role", "listitem");
+    chip.dataset.workerCode = worker.code;
+    chip.innerHTML = `
+      <span class="pre-worker-chip-code">${escapeHtml(worker.code)}</span>
+      <span class="pre-worker-chip-sep" aria-hidden="true">·</span>
+      <span class="pre-worker-chip-name">${escapeHtml(worker.name)}</span>
+      <button type="button" class="pre-worker-chip-remove" data-remove-worker="${escapeHtml(worker.code)}" aria-label="Quitar a ${escapeHtml(worker.name)}" title="Quitar">×</button>`;
+    fragment.append(chip);
+  }
+  if (workers.length > 1) {
+    const counter = document.createElement("span");
+    counter.className = "pre-worker-chips-count";
+    counter.setAttribute("aria-live", "polite");
+    counter.textContent = `${workers.length} seleccionados`;
+    fragment.append(counter);
+  }
+  chipsEl.replaceChildren(fragment);
+}
+
+function addSelectedWorkerChips(newWorkers, { promoteExistingCode = "", preserveInput = false } = {}) {
+  const merged = state.voiceSelectedWorkers.map((w) => ({ ...w }));
+  const seen = new Set(merged.map((w) => w.code));
+
+  if (promoteExistingCode && !seen.has(promoteExistingCode)) {
+    const existingName = state.workerDirectory.get(promoteExistingCode);
+    if (existingName) {
+      merged.push({ code: promoteExistingCode, name: existingName, location: "" });
+      seen.add(promoteExistingCode);
+    }
+  }
+
+  for (const worker of newWorkers) {
+    const code = String(worker?.code || "").trim();
+    const name = String(worker?.name || state.workerDirectory.get(code) || "").trim();
+    if (!code || !name || seen.has(code)) continue;
+    merged.push({
+      code,
+      name,
+      location: typeof worker?.location === "string" ? worker.location.trim() : ""
+    });
+    seen.add(code);
+  }
+
+  setVoiceSelectedWorkers(merged, { preserveInput });
+  if (state.hasUnsavedPrereparto) {
+    syncPrerepartoDraft();
+  }
+}
+
+function removeSelectedWorkerChip(workerCode, { focusInput = true } = {}) {
+  const next = state.voiceSelectedWorkers.filter((w) => w.code !== workerCode);
+  if (next.length === 0) {
+    const preWorker = document.getElementById("pre-worker");
+    if (preWorker) preWorker.value = "";
+    clearVoiceSelectedWorkers({ preserveInput: true });
+  } else {
+    setVoiceSelectedWorkers(next, { preserveInput: true });
+  }
+  if (state.hasUnsavedPrereparto) {
+    syncPrerepartoDraft();
+  }
+  if (focusInput) {
+    workerCombobox?.focus();
+  }
+}
+
+function resolveWorkerSegment(rawSegment) {
+  const trimmed = String(rawSegment || "").trim();
+  const norm = normalizeSearchText(trimmed);
+  if (!norm) return { status: "empty" };
+
+  const exactMatches = workerSearchItems.filter((item) => matchesExactSearchKey(item, norm));
+  if (exactMatches.length === 1) {
+    return { status: "matched", item: exactMatches[0] };
+  }
+  if (exactMatches.length > 1) {
+    return { status: "ambiguous", query: trimmed };
+  }
+
+  const filtered = workerSearchItems.filter((item) => scoreSearchEntry(item, norm) >= 0);
+  if (filtered.length === 1) {
+    return { status: "matched", item: filtered[0] };
+  }
+  if (filtered.length > 1) {
+    return { status: "ambiguous", query: trimmed };
+  }
+
+  return { status: "not_found", query: trimmed };
+}
+
+function buildUnresolvedWorkersMessage(notFound, ambiguous) {
+  if (notFound.length > 0 && ambiguous.length === 0) {
+    return notFound.length === 1
+      ? `No se encontró el operario "${notFound[0]}" en el padrón.`
+      : `No se encontraron estos operarios en el padrón: ${notFound.join(", ")}.`;
+  }
+  if (ambiguous.length > 0 && notFound.length === 0) {
+    return ambiguous.length === 1
+      ? `Hay varios operarios que coinciden con "${ambiguous[0]}". Selecciona uno de la lista.`
+      : `Hay coincidencias ambiguas (${ambiguous.join(", ")}). Escribe el código o selecciona de la lista.`;
+  }
+  const combined = [...notFound, ...ambiguous];
+  return `Algunos operarios no se pudieron resolver (${combined.join(", ")}). Verifica el código o selecciónalos de la lista.`;
+}
+
+function commitWorkerTokenList(rawText, { isFinal = false, showErrorToast = true } = {}) {
+  const parts = String(rawText || "").split(/[,;]/);
+  const trailing = isFinal ? "" : (parts.pop() ?? "");
+  const matchedWorkers = [];
+  const notFound = [];
+  const ambiguous = [];
+  const unresolved = [];
+
+  for (const part of parts) {
+    const res = resolveWorkerSegment(part);
+    if (res.status === "empty") continue;
+    if (res.status === "matched") {
+      matchedWorkers.push({
+        code: res.item.value,
+        name: res.item.primaryText,
+        location: ""
+      });
+    } else if (res.status === "ambiguous") {
+      ambiguous.push(res.query);
+      unresolved.push(res.query);
+    } else {
+      notFound.push(res.query);
+      unresolved.push(res.query);
+    }
+  }
+
+  if (matchedWorkers.length > 0) {
+    addSelectedWorkerChips(matchedWorkers, { preserveInput: true });
+  }
+
+  if (unresolved.length > 0 && showErrorToast) {
+    showToast(buildUnresolvedWorkersMessage(notFound, ambiguous), "error");
+  }
+
+  const trailingTrimmed = trailing.replace(/^\s+/, "");
+  let remainingText = "";
+  if (unresolved.length > 0 && trailingTrimmed) {
+    remainingText = `${unresolved.join(", ")}, ${trailingTrimmed}`;
+  } else if (unresolved.length > 0) {
+    remainingText = unresolved.join(", ");
+  } else {
+    remainingText = trailingTrimmed;
+  }
+
+  return {
+    matchedCount: matchedWorkers.length,
+    unresolved,
+    notFound,
+    ambiguous,
+    remainingText
+  };
+}
 
 function syncPrerepartoLoteField() {
   const preLoteInput = document.getElementById("pre-lote");
@@ -79,7 +258,24 @@ function ensurePrerepartoComboboxes() {
       toggleBtn: document.getElementById("pre-worker-toggle"),
       clearBtn: document.getElementById("pre-worker-clear"),
       emptyText: "No se encontraron operarios en el padrón.",
-      onUserClear: () => clearVoiceSelectedWorkers({ preserveInput: true })
+      onUserClear: () => clearVoiceSelectedWorkers({ preserveInput: true }),
+      multi: true,
+      getSelectedValues: () => state.voiceSelectedWorkers.map((w) => w.code),
+      onCommitMultiValue: (item, { promoteExistingCode = "" } = {}) => {
+        addSelectedWorkerChips(
+          [{ code: item.value, name: item.primaryText, location: "" }],
+          { promoteExistingCode, preserveInput: false }
+        );
+      },
+      onCommitTokenList: (rawText, { isFinal = false } = {}) => (
+        commitWorkerTokenList(rawText, { isFinal, showErrorToast: true })
+      ),
+      onBackspaceEmpty: () => {
+        if (state.voiceSelectedWorkers.length === 0) return false;
+        const lastWorker = state.voiceSelectedWorkers[state.voiceSelectedWorkers.length - 1];
+        removeSelectedWorkerChip(lastWorker.code, { focusInput: false });
+        return true;
+      }
     });
   }
 }
@@ -243,8 +439,13 @@ export function populatePrerepartoSelects() {
     `<option value="${escapeHtml(worker.code)}">${escapeHtml(worker.code)} — ${escapeHtml(worker.name)}</option>`
   )).join("");
   preWorkerSelect.innerHTML = `<option value="">Selecciona operario...</option>${workerOptions}`;
-  if (previousWorker === VOICE_MULTI_VALUE && state.voiceSelectedWorkers.length > 1) {
-    setVoiceSelectedWorkers(state.voiceSelectedWorkers);
+  if (state.voiceSelectedWorkers.length > 0) {
+    const validSelected = state.voiceSelectedWorkers.filter((w) => state.workerDirectory.has(w.code));
+    if (validSelected.length > 0) {
+      setVoiceSelectedWorkers(validSelected, { preserveInput: true });
+    } else {
+      clearVoiceSelectedWorkers();
+    }
   } else if (previousWorker && state.workerDirectory.has(previousWorker)) {
     preWorkerSelect.value = previousWorker;
   }
@@ -279,7 +480,9 @@ export function populatePrerepartoSelects() {
       ].filter(Boolean))]
     };
   });
+  workerSearchItems = workerItems;
   workerCombobox?.setItems(workerItems);
+  renderWorkerChips();
 
   const laborItems = data.labors.map((labor) => buildLaborSearchEntry(labor, {
     includeProcess: false,
@@ -431,7 +634,7 @@ export function restorePrerepartoDraft(draft, { navigate = true } = {}) {
       const preWorkerName = document.getElementById("pre-worker-name");
       const preLabor = document.getElementById("pre-labor");
       const preLote = document.getElementById("pre-lote");
-      if (Array.isArray(draft.entryForm.voiceWorkers) && draft.entryForm.voiceWorkers.length > 1) {
+      if (Array.isArray(draft.entryForm.voiceWorkers) && draft.entryForm.voiceWorkers.length > 0) {
         setVoiceSelectedWorkers(draft.entryForm.voiceWorkers);
       } else {
         if (preWorker && draft.entryForm.worker) preWorker.value = draft.entryForm.worker;
@@ -507,7 +710,20 @@ export function submitPrerepartoEntry({ fromVoice = false, silentToast = false }
   if (!fromVoice) {
     laborCombobox?.resolveInputText();
     if (!canManuallyEnterWorker()) {
-      workerCombobox?.resolveInputText();
+      const rawWorkerInput = document.getElementById("pre-worker-input")?.value || "";
+      if (state.voiceSelectedWorkers.length > 0 || /[,;]/.test(rawWorkerInput)) {
+        if (rawWorkerInput.trim()) {
+          const tokenResult = commitWorkerTokenList(rawWorkerInput, { isFinal: true, showErrorToast: true });
+          workerCombobox?.setInputValue(tokenResult.remainingText);
+          if (tokenResult.unresolved.length > 0) {
+            workerCombobox?.focus();
+            workerCombobox?.open({ showAll: false });
+            return null;
+          }
+        }
+      } else {
+        workerCombobox?.resolveInputText();
+      }
     }
   }
 
@@ -550,7 +766,7 @@ export function submitPrerepartoEntry({ fromVoice = false, silentToast = false }
   } else {
     const workerSelect = document.getElementById("pre-worker");
     const selectedValue = workerSelect.value.trim();
-    if (selectedValue === VOICE_MULTI_VALUE && state.voiceSelectedWorkers.length > 0) {
+    if (state.voiceSelectedWorkers.length > 0) {
       workersToAssign = state.voiceSelectedWorkers.slice();
     } else {
       const workerName = state.workerDirectory.get(selectedValue) || "";
@@ -704,6 +920,7 @@ export function initPrerepartoView() {
     activeReport.farm = selectedFarm;
     activeReport.company = companyForCurrentUser();
     state.manualWorkerMode = false;
+    clearVoiceSelectedWorkers();
     if (state.currentUser?.role === "COORDINATOR") {
       document.getElementById("sidebar-user-farm").lastChild.textContent = selectedFarm;
       try {
@@ -740,6 +957,15 @@ export function initPrerepartoView() {
       clearVoiceSelectedWorkers();
     }
   });
+  document.getElementById("pre-worker")?.addEventListener("rdt:sync-combobox", renderWorkerChips);
+  document.getElementById("pre-worker-chips")?.addEventListener("click", (event) => {
+    const removeBtn = event.target.closest(".pre-worker-chip-remove");
+    if (!removeBtn) return;
+    const code = removeBtn.dataset.removeWorker;
+    if (code) {
+      removeSelectedWorkerChip(code, { focusInput: true });
+    }
+  });
   document.getElementById("pre-worker-code")?.addEventListener("input", () => {
     if (state.voiceSelectedWorkers.length > 1) clearVoiceSelectedWorkers();
   });
@@ -757,11 +983,13 @@ export function initPrerepartoView() {
     submitPrerepartoEntry({ fromVoice: false });
   });
   preEntryForm.addEventListener("reset", () => {
+    clearVoiceSelectedWorkers();
     queueMicrotask(() => {
       laborCombobox?.syncFromSelect();
       laborCombobox?.close();
       workerCombobox?.syncFromSelect();
       workerCombobox?.close();
+      renderWorkerChips();
       syncPrerepartoLoteField();
     });
   });
